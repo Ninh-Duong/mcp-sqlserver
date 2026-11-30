@@ -49,7 +49,7 @@ Copy [`dbconfig.example.json`](dbconfig.example.json) to `dbconfig.json` in the 
 }
 ```
 
-`dbconfig.json` is git-ignored, so credentials are never committed. Environment variables (`MSSQL_SERVER`, `MSSQL_USERNAME`, `MSSQL_PASSWORD`, ...) win over the file. All keys, the priority (environment > hub section > local file > default) and examples: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+`dbconfig.json` is git-ignored, so credentials are never committed. Environment variables (`MSSQL_SERVER`, `MSSQL_USERNAME`, `MSSQL_PASSWORD`, ...) win over the file. All keys, the priority (environment > local file > hub section > default) and examples: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 The server starts and lists its tools even with no credentials; database tools then answer `not configured`. A read-only login is recommended but not required: [docs/readonly-login.sql](docs/readonly-login.sql).
 

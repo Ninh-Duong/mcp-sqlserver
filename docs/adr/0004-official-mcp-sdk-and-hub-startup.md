@@ -7,7 +7,7 @@ The first version implemented JSON-RPC by hand: errors thrown while handling a m
 
 ## Decision
 - Use the official `ModelContextProtocol` C# SDK with the generic host and stdio transport. Tools are `[McpServerTool]` methods with annotations.
-- The server starts and lists its tools without credentials; database tools answer `not configured`. Configuration is layered (env > hub section > local file > default) and reports its source.
+- The server starts and lists its tools without credentials; database tools answer `not configured`. Configuration is layered (env > local file > hub section > default) and reports its source.
 - `serve` skips the in-process self-tests and the working-directory write probe so the hub can start it quickly; they run for `--preflight` and the interactive modes.
 - `scan_server_context` is removed from the MCP. Scanning stays a command-line command (`scan`) that writes the snapshot read by `search_context`, `get_object_context` and `check_schema_drift`.
 - `execute_query` becomes `run_select`; `test_connection` becomes `check_connection` (hub naming and smoke shape).

@@ -5,11 +5,11 @@
 Per value, the first one that is set wins (an empty string counts as not set):
 
 1. **Environment** `MSSQL_*`
-2. **Hub section** `mssql` in the file named by `CENTRAL_CONFIG_PATH` (what `mcp-hub` uses)
-3. **Local file** `dbconfig.json` in the working directory (stand-alone use and the CLI menu)
+2. **Local file** `dbconfig.json` in the working directory (stand-alone use and the CLI menu)
+3. **Hub section** `mssql` in the file named by `CENTRAL_CONFIG_PATH` (what `mcp-hub` uses)
 4. **Default**
 
-A missing or unreadable hub file is a warning, not a failure: the server falls back to the local file. A relative `CENTRAL_CONFIG_PATH` resolves against the working directory and then the repository root.
+A missing or unreadable hub file is a warning, not a failure: the server uses the local file. A relative `CENTRAL_CONFIG_PATH` resolves against the working directory and then the repository root.
 
 `check_connection` returns `config_source` per group (`server`, `credentials`, `limits`) with one of `env|hub|local|default|unset`. It never returns a value or a path.
 

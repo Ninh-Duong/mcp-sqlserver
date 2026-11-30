@@ -37,19 +37,20 @@ public class ConfigLoaderTests : IDisposable
     }
 
     [Fact]
-    public void Priority_EnvBeatsHubBeatsLocal()
+    public void Priority_EnvBeatsLocalBeatsHub()
     {
         var local = Write("local.json", """{ "Server": "local-srv", "Username": "local-user", "Password": "local-pw", "Database": "LocalDb" }""");
-        var hub = Write("hub.json", """{ "mssql": { "server": "hub-srv", "username": "hub-user", "password": "hub-pw" } }""");
+        var hub = Write("hub.json", """{ "mssql": { "server": "hub-srv", "username": "hub-user", "password": "hub-pw", "port": 1444 } }""");
         var env = new Dictionary<string, string> { ["MSSQL_SERVER"] = "env-srv" };
 
         var result = ConfigLoader.Load(local, Env(env), hub);
 
         Assert.Equal("env-srv", result.Options.Server);       // env wins
-        Assert.Equal("hub-user", result.Options.Username);    // hub beats local
+        Assert.Equal("local-user", result.Options.Username);  // local beats hub
         Assert.Equal("LocalDb", result.Options.Database);     // only local has it
+        Assert.Equal(1444, result.Options.Port);              // only hub has it
         Assert.Equal("env", result.Options.ConfigSources["server"]);
-        Assert.Equal("hub", result.Options.ConfigSources["credentials"]);
+        Assert.Equal("local", result.Options.ConfigSources["credentials"]);
     }
 
     [Fact]

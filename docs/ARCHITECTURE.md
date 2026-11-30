@@ -14,7 +14,7 @@ mcp-hub  --stdio-->  McpSqlServer.exe serve
                    SQL Server  (ApplicationIntent=ReadOnly, rolled-back transaction)
 
    Scanning/       offline CLI scan (`McpSqlServer.exe scan`) -> ai-context/   (not reachable from Mcp/ or Investigation/)
-   Configuration/  ConfigLoader: env > hub section > local file > defaults
+   Configuration/  ConfigLoader: env > local file > hub section > defaults
 ```
 
 Dependencies point **down only**. `Security/` knows nothing about tools. `Mcp/` and `Investigation/` never see SqlClient. `Scanning/` is a separate branch used by the command line; the server never calls it. These directions are checked by `ArchitectureRulesTests`.

@@ -4,7 +4,7 @@ namespace McpSqlServer.Configuration;
 
 /// <summary>
 /// Hub-standard layered configuration (mcp-hub docs/child-mcp-compatibility.md).
-/// Priority per value: environment (MSSQL_*) > hub section ("mssql" in CENTRAL_CONFIG_PATH) > local dbconfig.json > default.
+/// Priority per value: environment (MSSQL_*) > local dbconfig.json > hub section ("mssql" in CENTRAL_CONFIG_PATH) > default.
 /// An empty string counts as unset. A missing hub file is a warning, never a failure.
 /// Reports where each value GROUP came from (never the values themselves).
 /// </summary>
@@ -59,6 +59,12 @@ public static class ConfigLoader
             new("env", ReadEnvironment(getEnv)),
         };
 
+        if (File.Exists(localPath))
+        {
+            var local = ReadJsonFile(localPath, warnings);
+            if (local is not null) layers.Add(new Layer("local", local));
+        }
+
         var central = centralConfigPath ?? getEnv(CentralConfigEnvVar);
         if (!string.IsNullOrWhiteSpace(central))
         {
@@ -72,12 +78,6 @@ public static class ConfigLoader
             {
                 warnings.Add($"{CentralConfigEnvVar} is set but the file was not found; falling back to local configuration.");
             }
-        }
-
-        if (File.Exists(localPath))
-        {
-            var local = ReadJsonFile(localPath, warnings);
-            if (local is not null) layers.Add(new Layer("local", local));
         }
 
         var options = new ConnectionOptions();
@@ -120,7 +120,7 @@ public static class ConfigLoader
         return server == "unset" || credentials == "unset" ? "unset" : credentials;
     }
 
-    private static int Rank(string layer) => layer switch { "env" => 0, "hub" => 1, "local" => 2, _ => 3 };
+    private static int Rank(string layer) => layer switch { "env" => 0, "local" => 1, "hub" => 2, _ => 3 };
 
     private static Dictionary<string, string> ReadEnvironment(Func<string, string?> getEnv)
     {
