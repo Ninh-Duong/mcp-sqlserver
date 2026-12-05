@@ -19,7 +19,7 @@ public static class BuildFreshness
             var built = BuiltFile(publishDir.FullName);
             if (built is not null && IsStale(publishDir.Parent.FullName, File.GetLastWriteTimeUtc(built)))
             {
-                Logger.Warn("The published build is older than src/. Publish again: run `hubctl restart` in mcp-hub, or scripts/prepare.ps1 here.");
+                Logger.Warn("The published build is older than src/. Publish again: run `batonctl restart` in batonworks, or scripts/prepare.ps1 here.");
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

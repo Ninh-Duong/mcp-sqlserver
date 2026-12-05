@@ -16,7 +16,7 @@ Keywords: **MUST** / **MUST NOT** are absolute.
 ## B. Hub contract
 
 7. **Start without credentials.** The server MUST start and list every tool when the account is not filled in. DB tools then return an error containing `not configured`. It MUST NOT call `Environment.Exit` because of missing configuration.
-8. **One contract, kept in sync.** Adding, renaming or removing a tool MUST update, in the same change: the tool code, [TOOLS.md](TOOLS.md), the hub contract `mcp-hub/docs/mcps/mcp-sqlserver.md`, the tool allowlist in `mcp-hub/config/hub.example.json`, and the tests. `DocsConsistencyTests` checks code against `TOOLS.md`.
+8. **One contract, kept in sync.** Adding, renaming or removing a tool MUST update, in the same change: the tool code, [TOOLS.md](TOOLS.md), the hub contract `batonworks/contracts/mcp-sqlserver.md`, the tool allowlist in `batonworks/config/hub.example.json`, and the tests. `DocsConsistencyTests` checks code against `TOOLS.md`.
 9. **Config priority and reporting.** Per value: environment `MSSQL_*` > local `dbconfig.json` > hub section `mssql` in `CENTRAL_CONFIG_PATH` > default; an empty string is unset; `check_connection` reports the source (`env|hub|local|default|unset`) and never a value.
 
 ## C. Process

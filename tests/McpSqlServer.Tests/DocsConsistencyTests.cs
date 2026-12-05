@@ -5,13 +5,13 @@ using ModelContextProtocol.Server;
 
 namespace McpSqlServer.Tests;
 
-/// <summary>Skips unless the sibling mcp-hub repository is next to this one (it is on a developer machine, not in isolated CI).</summary>
+/// <summary>Skips unless the sibling batonworks repository is next to this one (it is on a developer machine, not in isolated CI).</summary>
 public sealed class FactIfHubPresentAttribute : FactAttribute
 {
     public FactIfHubPresentAttribute()
     {
         if (!Directory.Exists(DocsConsistencyTests.HubRoot))
-            Skip = "Sibling ../mcp-hub not found.";
+            Skip = "Sibling ../batonworks not found.";
     }
 }
 
@@ -19,11 +19,11 @@ public sealed class FactIfHubPresentAttribute : FactAttribute
 public class DocsConsistencyTests
 {
     private static readonly string Root = ArchitectureRulesTests.RepoRoot;
-    internal static string HubRoot { get; } = Path.GetFullPath(Path.Combine(Root, "..", "mcp-hub"));
+    internal static string HubRoot { get; } = Path.GetFullPath(Path.Combine(Root, "..", "batonworks"));
 
     private static string Read(params string[] parts) => File.ReadAllText(Path.Combine([Root, .. parts]));
 
-    /// <summary>Tools the Hub calls itself (mcp-hub agent-plans/child-local-config-sources.md); never in the agent allowlist.</summary>
+    /// <summary>Tools the Hub calls itself (batonworks hub/children/config_sources.py); never in the agent allowlist.</summary>
     private static readonly string[] HubInternalTools = ["config_status"];
 
     private static List<string> HubExposedToolNames() => ToolNames().Except(HubInternalTools).ToList();
@@ -173,7 +173,7 @@ public class DocsConsistencyTests
         Assert.Equal(30, result.Options.QueryTimeout);
     }
 
-    // ---- hub files (only when mcp-hub is next to this repository) --------------------------------
+    // ---- hub files (only when batonworks is next to this repository) --------------------------------
 
     [FactIfHubPresent]
     public void Hub_AllowlistExposesExactlyTheTools_AsSqlPrefixed_AndAllAreReadOnly()
@@ -200,7 +200,7 @@ public class DocsConsistencyTests
     [FactIfHubPresent]
     public void Hub_ContractDocumentMentionsEveryExposedTool()
     {
-        var contract = File.ReadAllText(Path.Combine(HubRoot, "docs", "mcps", "mcp-sqlserver.md"));
+        var contract = File.ReadAllText(Path.Combine(HubRoot, "contracts", "mcp-sqlserver.md"));
 
         foreach (var name in HubExposedToolNames())
             Assert.Contains($"sql__{name}", contract);

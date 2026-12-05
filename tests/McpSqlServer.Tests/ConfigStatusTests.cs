@@ -7,7 +7,7 @@ using ModelContextProtocol.Protocol;
 
 namespace McpSqlServer.Tests;
 
-/// <summary>config_status: where the SQL login comes from, without connecting and without values (mcp-hub reads it).</summary>
+/// <summary>config_status: where the SQL login comes from, without connecting and without values (batonworks reads it).</summary>
 public class ConfigStatusTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "mcp-sqlserver-status-" + Guid.NewGuid().ToString("N"));

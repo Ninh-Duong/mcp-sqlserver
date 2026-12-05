@@ -1,10 +1,10 @@
 # mcp-sqlserver
 
-A **read-only SQL Server MCP** for investigating issues. It lets an AI agent look at real data to find a root cause, next to the log, source, ticket and pull-request MCPs of [mcp-hub](../mcp-hub). It runs **one validated `SELECT` at a time and nothing else**: no `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `DROP`, `EXEC`, no `SELECT INTO`, no multi-statement batches. This holds even when the SQL login itself is allowed to write.
+A **read-only SQL Server MCP** for investigating issues. It lets an AI agent look at real data to find a root cause, next to the log, source, ticket and pull-request MCPs of [batonworks](../batonworks). It runs **one validated `SELECT` at a time and nothing else**: no `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `DROP`, `EXEC`, no `SELECT INTO`, no multi-statement batches. This holds even when the SQL login itself is allowed to write.
 
 It works in two modes:
 
-- **MCP server** (`serve`): for AI assistants (through mcp-hub, Claude Desktop, Cursor, Antigravity, ...).
+- **MCP server** (`serve`): for AI assistants (through batonworks, Claude Desktop, Cursor, Antigravity, ...).
 - **Interactive CLI menu** (`menu`): for developers to explore databases and export the offline schema snapshot in the terminal.
 
 C# / .NET 10, MCP over stdio, [official MCP SDK](https://github.com/modelcontextprotocol/csharp-sdk), Microsoft ScriptDom for SQL validation.
@@ -66,7 +66,9 @@ Menu options: `1` configure connection settings, `2` test connection, `3` check 
 
 **Mode B: MCP server (for AI tools)**
 
-Through mcp-hub, see [docs/HUB_INTEGRATION.md](docs/HUB_INTEGRATION.md). The hub files (`config/mcps/mcp-sqlserver.example.json`, the `sql` feature in `config/hub.example.json`, `docs/mcps/mcp-sqlserver.md`) are already in `mcp-hub`: fill the `mssql` section of the private child file and enable it. `hub-requirements.json` (repo root) lists the `mssql` server, username and password; mcp-hub's desktop app shows a gap as **Config incomplete**, and the server still starts.
+Through batonworks, see [docs/HUB_INTEGRATION.md](docs/HUB_INTEGRATION.md). The hub files (`config/mcps/mcp-sqlserver.example.json`, the `sql` feature in `config/hub.example.json`, `contracts/mcp-sqlserver.md`) are already in `batonworks`: fill the `mssql` section of the private child file and enable it. `hub-requirements.json` (repo root) lists the `mssql` server, username and password; the batonworks desktop app shows a gap as **Config incomplete**, and the server still starts.
+
+**Former name:** the hub was called `mcp-hub` until 2026-12-05, so older commits, issues, and notes use that name.
 
 Directly in another MCP client (for example `claude_desktop_config.json`):
 
@@ -123,6 +125,6 @@ Start with [AGENTS.md](AGENTS.md), [docs/RULES.md](docs/RULES.md) and [docs/ARCH
 | [STANDARDS](docs/STANDARDS.md) | Tool, code, test and doc conventions |
 | [TOOLS](docs/TOOLS.md) | Contract of every tool |
 | [CONFIGURATION](docs/CONFIGURATION.md) | Keys, priority, examples |
-| [HUB_INTEGRATION](docs/HUB_INTEGRATION.md) | Connecting to mcp-hub |
+| [HUB_INTEGRATION](docs/HUB_INTEGRATION.md) | Connecting to batonworks |
 | [INVESTIGATION_PLAYBOOK](docs/INVESTIGATION_PLAYBOOK.md) | How agents find root causes with these tools |
 | [adr/](docs/adr/) | Architecture decisions |

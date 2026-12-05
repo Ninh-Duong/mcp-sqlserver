@@ -3,7 +3,7 @@
 `mcp-sqlserver` is a **read-only SQL Server investigation MCP**. It lets an AI agent look at real data to find the root cause of an issue, next to the log, repository, ticket and pull-request MCPs of the same hub. It can read; it cannot change anything.
 
 ```
-mcp-hub  --stdio-->  McpSqlServer.exe serve
+batonworks  --stdio-->  McpSqlServer.exe serve
                        |
    Mcp/            SqlTools (13 tools, ReadOnly = true)  +  McpHost (SDK, stdio)
                        | thin adapters: validate arguments, serialise JSON

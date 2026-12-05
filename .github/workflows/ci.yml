@@ -19,5 +19,5 @@ jobs:
       - run: dotnet restore McpSqlServer.slnx
       - run: dotnet build McpSqlServer.slnx -c Release --no-restore
       # No database is needed: the integration tests skip themselves unless MSSQL_SERVER/USERNAME/PASSWORD are set.
-      # The tests that check the sibling mcp-hub files skip themselves when it is not checked out.
+      # The tests that check the sibling batonworks files skip themselves when it is not checked out.
       - run: dotnet test McpSqlServer.slnx -c Release --no-build

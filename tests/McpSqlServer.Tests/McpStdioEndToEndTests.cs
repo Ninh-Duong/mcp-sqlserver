@@ -5,7 +5,7 @@ using ModelContextProtocol.Server;
 namespace McpSqlServer.Tests;
 
 /// <summary>
-/// Starts the real server (`McpSqlServer.dll serve`) and talks JSON-RPC over stdio, exactly like mcp-hub does.
+/// Starts the real server (`McpSqlServer.dll serve`) and talks JSON-RPC over stdio, exactly like batonworks does.
 /// No database is needed: these tests prove the hub contract and that dangerous input is rejected end to end.
 /// </summary>
 public sealed class McpStdioEndToEndTests : IAsyncLifetime

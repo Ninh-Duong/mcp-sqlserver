@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    The mcp-hub `prepare` step: publish publish/McpSqlServer.exe only when it is missing or older than src/.
+    The batonworks `prepare` step: publish publish/McpSqlServer.exe only when it is missing or older than src/.
 
 .DESCRIPTION
     Idempotent and quick when the build is current. Writes only to stderr (never stdout) and prints no

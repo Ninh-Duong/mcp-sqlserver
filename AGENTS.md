@@ -1,6 +1,6 @@
 # Agent instructions
 
-`mcp-sqlserver` is a **read-only** SQL Server MCP (C#, .NET 10) used by `mcp-hub` to investigate issues. It can run one validated `SELECT` at a time and nothing else. **Keeping it read-only is the single most important property of this repository.**
+`mcp-sqlserver` is a **read-only** SQL Server MCP (C#, .NET 10) used by `batonworks` to investigate issues. It can run one validated `SELECT` at a time and nothing else. **Keeping it read-only is the single most important property of this repository.**
 
 Read before changing anything: [docs/RULES.md](docs/RULES.md) (invariants), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (layers), [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -37,7 +37,7 @@ Integration tests marked `[FactIfSqlServer]` skip themselves unless `MSSQL_SERVE
 ## When you change something
 
 - Bug fix: write the failing test first. Validator bypass tests are never deleted.
-- New or changed tool: code + [docs/TOOLS.md](docs/TOOLS.md) + `mcp-hub/docs/mcps/mcp-sqlserver.md` + `mcp-hub/config/hub.example.json` (RULES #8). `DocsConsistencyTests` and `ArchitectureRulesTests` fail if you forget.
+- New or changed tool: code + [docs/TOOLS.md](docs/TOOLS.md) + `batonworks/contracts/mcp-sqlserver.md` + `batonworks/config/hub.example.json` (RULES #8). `DocsConsistencyTests` and `ArchitectureRulesTests` fail if you forget.
 - New config key: `Configuration/ConfigLoader.cs` + [docs/CONFIGURATION.md](docs/CONFIGURATION.md) + `dbconfig.example.json` + the hub template.
 - Architecture change: add an ADR in `docs/adr/`.
 - Keep it small: no interface with one implementation, no ORM, no speculative code ([docs/STANDARDS.md](docs/STANDARDS.md)).

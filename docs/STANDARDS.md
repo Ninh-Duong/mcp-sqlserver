@@ -1,6 +1,6 @@
 # Engineering standards
 
-How code, tools and tests are written in this repository. The hub-side rules are in `mcp-hub/docs/child-mcp-compatibility.md`; the invariants are in [RULES.md](RULES.md).
+How code, tools and tests are written in this repository. The hub-side rules are in `batonworks/docs/child-mcp-compatibility.md`; the invariants are in [RULES.md](RULES.md).
 
 ## Runtime and layout
 

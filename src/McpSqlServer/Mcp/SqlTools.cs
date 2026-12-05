@@ -31,7 +31,7 @@ public sealed class SqlTools(
     }
 
     [McpServerTool(Name = "config_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Report where the SQL login settings come from (groups.mssql_login: env|hub|local|default|unset) without connecting. Names only, never values. Used by mcp-hub.")]
+    [Description("Report where the SQL login settings come from (groups.mssql_login: env|hub|local|default|unset) without connecting. Names only, never values. Used by batonworks.")]
     public CallToolResult ConfigStatus() =>
         ToolResults.From(new { groups = new Dictionary<string, string> { ["mssql_login"] = Configuration.ConfigLoader.LoginSource(options.ConfigSources) } }, true);
 

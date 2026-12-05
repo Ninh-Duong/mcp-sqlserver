@@ -4,7 +4,7 @@ using McpSqlServer.Configuration;
 namespace McpSqlServer.Tests;
 
 /// <summary>
-/// hub-requirements.json: mcp-hub warns when these values are empty in the Hub file. Each key must be a
+/// hub-requirements.json: batonworks warns when these values are empty in the Hub file. Each key must be a
 /// field the loader reads from the Hub section, so the warning never names a setting the server ignores.
 /// </summary>
 public class HubRequirementsTests

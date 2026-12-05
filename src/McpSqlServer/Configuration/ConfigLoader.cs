@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace McpSqlServer.Configuration;
 
 /// <summary>
-/// Hub-standard layered configuration (mcp-hub docs/child-mcp-compatibility.md).
+/// Hub-standard layered configuration (batonworks docs/child-mcp-compatibility.md).
 /// Priority per value: environment (MSSQL_*) > local dbconfig.json > hub section ("mssql" in CENTRAL_CONFIG_PATH) > default.
 /// An empty string counts as unset. A missing hub file is a warning, never a failure.
 /// Reports where each value GROUP came from (never the values themselves).
