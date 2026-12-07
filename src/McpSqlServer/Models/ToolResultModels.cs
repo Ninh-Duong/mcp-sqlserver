@@ -7,7 +7,9 @@ public record ConnectionCheckResult(
     string? ErrorMessage = null,
     bool? WriteCapable = null,
     IReadOnlyList<string>? Warnings = null,
-    IReadOnlyDictionary<string, string>? ConfigSource = null
+    IReadOnlyDictionary<string, string>? ConfigSource = null,
+    string? Env = null,
+    string? ServerAlias = null
 )
 {
     /// <summary>Field the hub smoke check looks for: {"connected": true, ...}.</summary>

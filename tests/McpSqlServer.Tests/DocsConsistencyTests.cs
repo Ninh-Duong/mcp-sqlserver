@@ -157,10 +157,19 @@ public class DocsConsistencyTests
     {
         var known = ConfigLoader.KnownKeys.Select(k => k.Key.Replace("_", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         known.UnionWith(["connecttimeoutseconds", "querytimeoutseconds"]);
+        known.UnionWith(ConfigLoader.KnownEnvironments);
 
         using var doc = JsonDocument.Parse(Read("dbconfig.example.json"));
         foreach (var property in doc.RootElement.EnumerateObject())
-            Assert.Contains(property.Name.Replace("_", ""), known);
+        {
+            var normalized = property.Name.Replace("_", "");
+            Assert.Contains(normalized, known);
+            if (property.Value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var child in property.Value.EnumerateObject())
+                    Assert.Contains(child.Name.Replace("_", ""), known);
+            }
+        }
     }
 
     [Fact]
@@ -219,16 +228,22 @@ public class DocsConsistencyTests
 
         // The template's section must load without warnings and contain no secrets.
         var section = root.GetProperty("mssql");
-        Assert.Equal(string.Empty, section.GetProperty("password").GetString());
-        Assert.Equal(string.Empty, section.GetProperty("username").GetString());
+        foreach (var envName in ConfigLoader.KnownEnvironments)
+        {
+            var envSection = section.GetProperty(envName);
+            Assert.Equal(string.Empty, envSection.GetProperty("password").GetString());
+            Assert.Equal(string.Empty, envSection.GetProperty("username").GetString());
+        }
 
         var path = Path.Combine(Path.GetTempPath(), "hub-template-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
             File.WriteAllText(path, root.GetRawText());
-            var loaded = ConfigLoader.Load(Path.Combine(Path.GetTempPath(), "none.json"), _ => null, path);
+            var loaded = ConfigLoader.LoadAll(Path.Combine(Path.GetTempPath(), "none.json"), _ => null, path);
             Assert.Empty(loaded.Warnings);
-            Assert.Equal("hub", loaded.Options.ConfigSources["server"]);
+            Assert.Equal("hub", loaded.Environments["dev"].ConfigSources["server"]);
+            Assert.Equal("hub", loaded.Environments["stg"].ConfigSources["server"]);
+            Assert.Equal("hub", loaded.Environments["prod"].ConfigSources["server"]);
         }
         finally { File.Delete(path); }
     }

@@ -165,4 +165,81 @@ public class ConfigLoaderTests : IDisposable
         Assert.True(listed.IsDatabaseAllowed("crm"));
         Assert.False(listed.IsDatabaseAllowed("Billing"));
     }
+
+    [Fact]
+    public void MultiEnv_LoadsDevStgProd_AndInheritsSharedDefaults()
+    {
+        var hub = Write("hub.json", """
+        {
+          "mssql": {
+            "default_env": "stg",
+            "max_rows": 250,
+            "trust_server_certificate": true,
+            "dev":  { "server_alias": "DEV",  "server": "dev-srv",  "username": "u-dev",  "password": "p1", "allowed_databases": ["DbDev"] },
+            "stg":  { "server_alias": "UAT",  "server": "uat-srv",  "username": "u-uat",  "password": "p2" },
+            "prod": { "server_alias": "PROD", "server": "prod-srv", "username": "u-prod", "password": "p3", "max_rows": 50 }
+          }
+        }
+        """);
+
+        var all = ConfigLoader.LoadAll(Path.Combine(_dir, "none.json"), Env(new()), hub);
+
+        Assert.Empty(all.Warnings);
+        Assert.Equal("stg", all.DefaultEnv);
+
+        var dev = all.Environments["dev"];
+        Assert.Equal("DEV", dev.ServerAlias);
+        Assert.Equal("dev-srv", dev.Server);
+        Assert.Equal(250, dev.MaxRows);
+        Assert.True(dev.TrustServerCertificate);
+        Assert.Equal(["DbDev"], dev.AllowedDatabases);
+
+        var stg = all.Environments["stg"];
+        Assert.Equal("UAT", stg.ServerAlias);
+        Assert.Equal("uat-srv", stg.Server);
+        Assert.Equal(250, stg.MaxRows);
+
+        var prod = all.Environments["prod"];
+        Assert.Equal("PROD", prod.ServerAlias);
+        Assert.Equal("prod-srv", prod.Server);
+        Assert.Equal(50, prod.MaxRows);
+    }
+
+    [Fact]
+    public void MultiEnv_EnvVarsPerEnvironment_OverrideFileConfig()
+    {
+        var hub = Write("hub.json", """
+        {
+          "mssql": {
+            "dev":  { "server": "hub-dev",  "username": "u1", "password": "p1" },
+            "prod": { "server": "hub-prod", "username": "u2", "password": "p2" }
+          }
+        }
+        """);
+        var env = new Dictionary<string, string>
+        {
+            ["MSSQL_PROD_SERVER"] = "env-prod",
+            ["MSSQL_PROD_PORT"] = "1434",
+        };
+
+        var all = ConfigLoader.LoadAll(Path.Combine(_dir, "none.json"), Env(env), hub);
+
+        Assert.Equal("hub-dev", all.Environments["dev"].Server);
+        Assert.Equal("env-prod", all.Environments["prod"].Server);
+        Assert.Equal(1434, all.Environments["prod"].Port);
+        Assert.Equal("env", all.Environments["prod"].ConfigSources["server"]);
+        Assert.Equal("hub", all.Environments["prod"].ConfigSources["credentials"]);
+    }
+
+    [Fact]
+    public void MultiEnv_ResolveUnknownEnvironment_ReturnsError()
+    {
+        var all = ConfigLoader.LoadAll(Path.Combine(_dir, "none.json"), Env(new()), "");
+
+        var resolved = all.Resolve("qa", out _, out var error);
+
+        Assert.Null(resolved);
+        Assert.NotNull(error);
+        Assert.Contains("Unknown environment 'qa'", error);
+    }
 }

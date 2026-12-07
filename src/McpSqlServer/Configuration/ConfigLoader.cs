@@ -11,7 +11,14 @@ namespace McpSqlServer.Configuration;
 public static class ConfigLoader
 {
     public const string CentralConfigEnvVar = "CENTRAL_CONFIG_PATH";
+    public const string DefaultEnvVar = "MSSQL_DEFAULT_ENV";
     public static readonly string[] HubSectionNames = ["mssql", "sqlserver"];
+    public static readonly string[] KnownEnvironments = ["dev", "stg", "prod"];
+
+    private static readonly HashSet<string> EnvScopedKeys = new(StringComparer.Ordinal)
+    {
+        "server_alias", "server", "port", "database", "username", "password", "allowed_databases",
+    };
 
     private sealed record Key(string Canonical, string Group, string[] EnvVars, string[] JsonNames);
 
@@ -36,7 +43,8 @@ public static class ConfigLoader
     ];
 
     /// <summary>Every supported key with its environment variables. Used by the docs consistency tests.</summary>
-    internal static IReadOnlyList<(string Key, string[] EnvVars)> KnownKeys => Keys.Select(k => (k.Canonical, k.EnvVars)).ToList();
+    internal static IReadOnlyList<(string Key, string[] EnvVars)> KnownKeys =>
+        [.. Keys.Select(k => (k.Canonical, k.EnvVars)), ("default_env", [DefaultEnvVar])];
 
     private sealed class Layer(string name, Dictionary<string, string> values)
     {
@@ -44,9 +52,48 @@ public static class ConfigLoader
         public Dictionary<string, string> Values { get; } = values;
     }
 
+    private sealed class StructuredLayer(
+        string name,
+        Dictionary<string, string> shared,
+        Dictionary<string, Dictionary<string, string>> perEnv)
+    {
+        public string Name { get; } = name;
+        public Dictionary<string, string> Shared { get; } = shared;
+        public Dictionary<string, Dictionary<string, string>> PerEnv { get; } = perEnv;
+    }
+
     public sealed record LoadResult(ConnectionOptions Options, IReadOnlyList<string> Warnings);
 
+    public sealed record EnvironmentLoadResult(
+        string DefaultEnv,
+        IReadOnlyDictionary<string, ConnectionOptions> Environments,
+        IReadOnlyList<string> Warnings)
+    {
+        public ConnectionOptions? Resolve(string? env, out string resolvedEnv, out string? error)
+        {
+            resolvedEnv = string.IsNullOrWhiteSpace(env) ? DefaultEnv : env.Trim().ToLowerInvariant();
+            if (Environments.TryGetValue(resolvedEnv, out var options))
+            {
+                error = null;
+                return options;
+            }
+
+            error = $"Unknown environment '{resolvedEnv}'. Supported environments: {string.Join(", ", Environments.Keys.OrderBy(k => k, StringComparer.Ordinal))}.";
+            return null;
+        }
+    }
+
     public static LoadResult Load(
+        string localPath = "dbconfig.json",
+        Func<string, string?>? getEnv = null,
+        string? centralConfigPath = null)
+    {
+        var all = LoadAll(localPath, getEnv, centralConfigPath);
+        var options = all.Resolve(null, out _, out _) ?? new ConnectionOptions();
+        return new LoadResult(options, all.Warnings);
+    }
+
+    public static EnvironmentLoadResult LoadAll(
         string localPath = "dbconfig.json",
         Func<string, string?>? getEnv = null,
         string? centralConfigPath = null)
@@ -54,15 +101,15 @@ public static class ConfigLoader
         getEnv ??= Environment.GetEnvironmentVariable;
         var warnings = new List<string>();
 
-        var layers = new List<Layer>
+        var structuredLayers = new List<StructuredLayer>
         {
-            new("env", ReadEnvironment(getEnv)),
+            ReadEnvironmentStructured(getEnv),
         };
 
         if (File.Exists(localPath))
         {
-            var local = ReadJsonFile(localPath, warnings);
-            if (local is not null) layers.Add(new Layer("local", local));
+            var local = ReadJsonFileStructured(localPath, warnings);
+            if (local is not null) structuredLayers.Add(local);
         }
 
         var central = centralConfigPath ?? getEnv(CentralConfigEnvVar);
@@ -71,8 +118,8 @@ public static class ConfigLoader
             var path = ResolveRelativeToRepo(central.Trim());
             if (File.Exists(path))
             {
-                var hub = ReadJsonSection(path, warnings);
-                if (hub is not null) layers.Add(new Layer("hub", hub));
+                var hub = ReadJsonSectionStructured(path, warnings);
+                if (hub is not null) structuredLayers.Add(hub);
             }
             else
             {
@@ -80,12 +127,75 @@ public static class ConfigLoader
             }
         }
 
-        var options = new ConnectionOptions();
+        var explicitDefaultEnv = ResolveDefaultEnv(structuredLayers);
+        var hasMultiEnv = structuredLayers.Any(l => l.PerEnv.Count > 0) || !string.IsNullOrWhiteSpace(explicitDefaultEnv);
+        var defaultEnv = string.IsNullOrWhiteSpace(explicitDefaultEnv) ? "dev" : explicitDefaultEnv;
+
+        var environments = new Dictionary<string, ConnectionOptions>(StringComparer.OrdinalIgnoreCase);
+        foreach (var envName in KnownEnvironments)
+        {
+            if (hasMultiEnv)
+            {
+                environments[envName] = BuildEnvOptions(envName, structuredLayers, includeRootForEnvScoped: false, warnings);
+            }
+            else if (envName == "dev")
+            {
+                environments[envName] = BuildEnvOptions(envName, structuredLayers, includeRootForEnvScoped: true, warnings);
+            }
+            else
+            {
+                environments[envName] = BuildEnvOptions(envName, [], includeRootForEnvScoped: false, warnings);
+            }
+        }
+
+        foreach (var warning in warnings) Logger.Warn(warning);
+        return new EnvironmentLoadResult(defaultEnv, environments, warnings);
+    }
+
+    private static string? ResolveDefaultEnv(List<StructuredLayer> layers)
+    {
+        foreach (var layer in layers)
+        {
+            if (layer.Shared.TryGetValue("defaultenv", out var val) && !string.IsNullOrWhiteSpace(val))
+            {
+                return val.Trim().ToLowerInvariant();
+            }
+        }
+        return null;
+    }
+
+    private static ConnectionOptions BuildEnvOptions(
+        string envName,
+        List<StructuredLayer> structuredLayers,
+        bool includeRootForEnvScoped,
+        List<string> warnings)
+    {
+        var envSpecificLayers = structuredLayers
+            .Where(l => l.PerEnv.TryGetValue(envName, out var dict) && dict.Count > 0)
+            .Select(l => new Layer(l.Name, l.PerEnv[envName]))
+            .ToList();
+
+        var rootLayers = structuredLayers
+            .Where(l => l.Shared.Count > 0)
+            .Select(l => new Layer(l.Name, l.Shared))
+            .ToList();
+
+        var options = new ConnectionOptions
+        {
+            ServerAlias = envName.ToUpperInvariant(),
+        };
         var sources = new Dictionary<string, string>();
 
         foreach (var key in Keys)
         {
-            var layer = layers.FirstOrDefault(l => key.JsonNames.Any(l.Values.ContainsKey) || l.Values.ContainsKey(key.Canonical));
+            var candidateLayers = EnvScopedKeys.Contains(key.Canonical) && !includeRootForEnvScoped
+                ? envSpecificLayers
+                : [.. envSpecificLayers, .. rootLayers];
+
+            // Keep priority order: env > local > hub regardless of env-specific vs root
+            candidateLayers = candidateLayers.OrderBy(l => Rank(l.Name)).ToList();
+
+            var layer = candidateLayers.FirstOrDefault(l => key.JsonNames.Any(l.Values.ContainsKey) || l.Values.ContainsKey(key.Canonical));
             if (layer is null) continue;
 
             var raw = key.JsonNames.Where(layer.Values.ContainsKey).Select(n => layer.Values[n]).FirstOrDefault()
@@ -93,7 +203,6 @@ public static class ConfigLoader
 
             Apply(options, key.Canonical, raw, warnings);
 
-            // The group's source is its highest-priority layer.
             if (!sources.TryGetValue(key.Group, out var current) || Rank(layer.Name) < Rank(current))
                 sources[key.Group] = layer.Name;
         }
@@ -105,8 +214,7 @@ public static class ConfigLoader
         }
 
         options.ConfigSources = sources;
-        foreach (var warning in warnings) Logger.Warn(warning);
-        return new LoadResult(options, warnings);
+        return options;
     }
 
     /// <summary>
@@ -122,9 +230,15 @@ public static class ConfigLoader
 
     private static int Rank(string layer) => layer switch { "env" => 0, "local" => 1, "hub" => 2, _ => 3 };
 
-    private static Dictionary<string, string> ReadEnvironment(Func<string, string?> getEnv)
+    private static StructuredLayer ReadEnvironmentStructured(Func<string, string?> getEnv)
     {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        var shared = new Dictionary<string, string>(StringComparer.Ordinal);
+        var defaultEnv = getEnv(DefaultEnvVar);
+        if (!string.IsNullOrWhiteSpace(defaultEnv))
+        {
+            shared["defaultenv"] = defaultEnv.Trim();
+        }
+
         foreach (var key in Keys)
         {
             foreach (var variable in key.EnvVars)
@@ -132,20 +246,42 @@ public static class ConfigLoader
                 var value = getEnv(variable);
                 if (!string.IsNullOrWhiteSpace(value))
                 {
-                    values[key.Canonical] = value.Trim();
+                    shared[key.Canonical] = value.Trim();
                     break;
                 }
             }
         }
-        return values;
+
+        var perEnv = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var envName in KnownEnvironments)
+        {
+            var envPrefix = $"MSSQL_{envName.ToUpperInvariant()}_";
+            var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var key in Keys)
+            {
+                foreach (var variable in key.EnvVars)
+                {
+                    var suffix = variable.StartsWith("MSSQL_", StringComparison.Ordinal) ? variable["MSSQL_".Length..] : variable;
+                    var value = getEnv(envPrefix + suffix);
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        dict[key.Canonical] = value.Trim();
+                        break;
+                    }
+                }
+            }
+            if (dict.Count > 0) perEnv[envName] = dict;
+        }
+
+        return new StructuredLayer("env", shared, perEnv);
     }
 
-    private static Dictionary<string, string>? ReadJsonFile(string path, List<string> warnings)
+    private static StructuredLayer? ReadJsonFileStructured(string path, List<string> warnings)
     {
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return Flatten(doc.RootElement);
+            return FlattenStructured("local", doc.RootElement);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -154,7 +290,7 @@ public static class ConfigLoader
         }
     }
 
-    private static Dictionary<string, string>? ReadJsonSection(string path, List<string> warnings)
+    private static StructuredLayer? ReadJsonSectionStructured(string path, List<string> warnings)
     {
         try
         {
@@ -166,7 +302,7 @@ public static class ConfigLoader
                 if (HubSectionNames.Contains(property.Name, StringComparer.OrdinalIgnoreCase) &&
                     property.Value.ValueKind == JsonValueKind.Object)
                 {
-                    return Flatten(property.Value);
+                    return FlattenStructured("hub", property.Value);
                 }
             }
 
@@ -180,6 +316,32 @@ public static class ConfigLoader
         }
     }
 
+    private static StructuredLayer FlattenStructured(string layerName, JsonElement root)
+    {
+        var shared = new Dictionary<string, string>(StringComparer.Ordinal);
+        var perEnv = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        if (root.ValueKind != JsonValueKind.Object) return new StructuredLayer(layerName, shared, perEnv);
+
+        foreach (var property in root.EnumerateObject())
+        {
+            var normalized = Normalize(property.Name);
+            if (property.Value.ValueKind == JsonValueKind.Object &&
+                KnownEnvironments.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+            {
+                perEnv[normalized] = Flatten(property.Value);
+                continue;
+            }
+
+            var text = ExtractScalarText(property.Value);
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                shared[normalized] = text.Trim();
+            }
+        }
+
+        return new StructuredLayer(layerName, shared, perEnv);
+    }
+
     /// <summary>Normalizes keys (lowercase, no '_' or '-') so "trust_server_certificate" and "TrustServerCertificate" match; drops empty values.</summary>
     private static Dictionary<string, string> Flatten(JsonElement root)
     {
@@ -188,23 +350,24 @@ public static class ConfigLoader
 
         foreach (var property in root.EnumerateObject())
         {
-            var text = property.Value.ValueKind switch
-            {
-                JsonValueKind.String => property.Value.GetString(),
-                JsonValueKind.Number => property.Value.GetRawText(),
-                JsonValueKind.True => "true",
-                JsonValueKind.False => "false",
-                JsonValueKind.Array => string.Join(",", property.Value.EnumerateArray()
-                    .Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString())),
-                _ => null,
-            };
-
+            var text = ExtractScalarText(property.Value);
             if (string.IsNullOrWhiteSpace(text)) continue;
             values[Normalize(property.Name)] = text.Trim();
         }
 
         return values;
     }
+
+    private static string? ExtractScalarText(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => value.GetRawText(),
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Array => string.Join(",", value.EnumerateArray()
+            .Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString())),
+        _ => null,
+    };
 
     private static string Normalize(string name) => name.Replace("_", "").Replace("-", "").ToLowerInvariant();
 

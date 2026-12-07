@@ -5,7 +5,9 @@
       "id": "mssql_login",
       "label": "SQL Server login",
       "anyOf": [
-        ["mssql.server", "mssql.username", "mssql.password"]
+        ["mssql.dev.server", "mssql.dev.username", "mssql.dev.password"],
+        ["mssql.stg.server", "mssql.stg.username", "mssql.stg.password"],
+        ["mssql.prod.server", "mssql.prod.username", "mssql.prod.password"]
       ]
     }
   ]

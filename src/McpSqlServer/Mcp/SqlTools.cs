@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using McpSqlServer.Investigation;
 using McpSqlServer.Security;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -14,32 +15,57 @@ namespace McpSqlServer.Mcp;
 /// database access goes only through <see cref="InvestigationService"/> / <see cref="SqlServerService"/> -> <see cref="ReadOnlyQueryExecutor"/>.
 /// </summary>
 [McpServerToolType]
-public sealed class SqlTools(
-    ConnectionOptions options,
-    ReadOnlyQueryExecutor executor,
-    InvestigationService investigation,
-    SqlServerService catalog)
+public sealed class SqlTools
 {
+    private const string EnvDescription = "Environment: dev, stg, prod (defaults to default_env).";
+
+    private readonly MssqlEnvironmentRegistry _registry;
+    private readonly SqlServerService _catalog;
+
+    [ActivatorUtilitiesConstructor]
+    public SqlTools(MssqlEnvironmentRegistry registry, SqlServerService catalog)
+    {
+        _registry = registry;
+        _catalog = catalog;
+    }
+
+    public SqlTools(
+        ConnectionOptions options,
+        ReadOnlyQueryExecutor executor,
+        InvestigationService investigation,
+        SqlServerService catalog)
+        : this(MssqlEnvironmentRegistry.FromSingle(options), catalog)
+    {
+        _ = executor;
+        _ = investigation;
+    }
+
     // ---- server / catalog ----------------------------------------------------------------------
 
     [McpServerTool(Name = "check_connection", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Check connectivity and report the server version, whether the login could write (write_capable), and where each config group came from (config_source: env|hub|local|default|unset). Call this first.")]
-    public async Task<CallToolResult> CheckConnection(CancellationToken cancellationToken)
+    public async Task<CallToolResult> CheckConnection(
+        [Description(EnvDescription)] string? env = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await catalog.TestConnectionAsync(options, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await _catalog.TestConnectionAsync(entry!.Options, cancellationToken, entry.Env);
         return ToolResults.From(result, result.Success);
     }
 
     [McpServerTool(Name = "config_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Report where the SQL login settings come from (groups.mssql_login: env|hub|local|default|unset) without connecting. Names only, never values. Used by batonworks.")]
     public CallToolResult ConfigStatus() =>
-        ToolResults.From(new { groups = new Dictionary<string, string> { ["mssql_login"] = Configuration.ConfigLoader.LoginSource(options.ConfigSources) } }, true);
+        ToolResults.From(new { groups = new Dictionary<string, string> { ["mssql_login"] = _registry.LoginSource() } }, true);
 
     [McpServerTool(Name = "list_databases", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("List the databases this MCP is allowed to query (system databases are excluded unless allowed_databases says otherwise), with state and access.")]
-    public async Task<CallToolResult> ListDatabases(CancellationToken cancellationToken)
+    public async Task<CallToolResult> ListDatabases(
+        [Description(EnvDescription)] string? env = null,
+        CancellationToken cancellationToken = default)
     {
-        var result = await catalog.ListDatabasesAsync(options, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await _catalog.ListDatabasesAsync(entry!.Options, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -50,10 +76,12 @@ public sealed class SqlTools(
         [Description("Optional schema filter, e.g. 'dbo'.")] string? schema = null,
         [Description("Optional name fragment or LIKE pattern.")] string? name_like = null,
         [Description("Max items (1-500, default 100).")] int limit = 100,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
-        var result = await investigation.ListTablesAsync(database.Trim(), schema, name_like, limit, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.ListTablesAsync(database.Trim(), schema, name_like, limit, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -62,11 +90,13 @@ public sealed class SqlTools(
     public async Task<CallToolResult> DescribeTable(
         [Description("Database name.")] string database,
         [Description("'Orders' or 'dbo.Orders'.")] string table,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(table)) return Required("table");
-        var result = await investigation.DescribeTableAsync(database.Trim(), table, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.DescribeTableAsync(database.Trim(), table, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -76,10 +106,12 @@ public sealed class SqlTools(
         [Description("Column name fragment or LIKE pattern.")] string name_like,
         [Description("Optional database; omit to search all allowed databases.")] string? database = null,
         [Description("Max matches (1-200, default 50).")] int limit = 50,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(name_like)) return Required("name_like");
-        var result = await investigation.FindColumnsAsync(name_like, database, limit, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.FindColumnsAsync(name_like, database, limit, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -94,11 +126,13 @@ public sealed class SqlTools(
         [Description("Sort: [{column, desc}].")] LookupOrder[]? order_by = null,
         [Description("Columns to return; default all.")] string[]? columns = null,
         [Description("Max rows (1-1000, default 20).")] int limit = 20,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(table)) return Required("table");
-        var result = await investigation.LookupRowsAsync(database.Trim(), table, filters, order_by, columns, limit, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.LookupRowsAsync(database.Trim(), table, filters, order_by, columns, limit, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -111,11 +145,13 @@ public sealed class SqlTools(
         [Description("Key column; default is the single-column primary key.")] string? key_column = null,
         [Description("1 (default) or 2.")] int depth = 1,
         [Description("Rows fetched per relation (1-20, default 5).")] int rows_per_relation = 5,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(table)) return Required("table");
-        var result = await investigation.GetRelatedRowsAsync(database.Trim(), table, key_column, key_value, depth, rows_per_relation, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.GetRelatedRowsAsync(database.Trim(), table, key_column, key_value, depth, rows_per_relation, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -125,11 +161,13 @@ public sealed class SqlTools(
         [Description("Database name.")] string database,
         [Description("A single SELECT statement.")] string query,
         [Description("Max rows (1-1000, default from config, usually 100).")] int? max_rows = null,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(query)) return Required("query");
-        var result = await executor.RunSelectAsync(query, database.Trim(), max_rows, cancellationToken: cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Executor.RunSelectAsync(query, database.Trim(), max_rows, cancellationToken: cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -138,11 +176,13 @@ public sealed class SqlTools(
     public async Task<CallToolResult> ExplainSelect(
         [Description("Database name.")] string database,
         [Description("A single SELECT statement.")] string query,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(query)) return Required("query");
-        var result = await investigation.ExplainSelectAsync(database.Trim(), query, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.ExplainSelectAsync(database.Trim(), query, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -151,11 +191,13 @@ public sealed class SqlTools(
     public async Task<CallToolResult> GetObjectDefinition(
         [Description("Database name.")] string database,
         [Description("'sp_GetOrder' or 'dbo.sp_GetOrder'.")] string name,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(name)) return Required("name");
-        var result = await investigation.GetObjectDefinitionAsync(database.Trim(), name, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var result = await entry!.Investigation.GetObjectDefinitionAsync(database.Trim(), name, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -170,11 +212,16 @@ public sealed class SqlTools(
         [Description("all (default) | table | column | routine | procedure | view | function | trigger | dependency")] string target = "all",
         [Description("Max matches (1-50, default 10).")] int limit = 10,
         [Description("Include columns/parameters in each match (default false).")] bool include_details = false,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query)) return Required("query");
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var alias = !string.IsNullOrWhiteSpace(server_alias)
+            ? server_alias
+            : (!string.IsNullOrWhiteSpace(env) ? entry!.Options.ServerAlias : null);
         var result = await AiContextRenderer.SearchContextAsync(
-            options.ContextDirectory, query, database, target, Math.Clamp(limit, 1, 50), server_alias, include_details, cancellationToken);
+            entry!.Options.ContextDirectory, query, database, target, Math.Clamp(limit, 1, 50), alias, include_details, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 
@@ -185,21 +232,27 @@ public sealed class SqlTools(
         [Description("Object name, e.g. 'Orders' or 'dbo.sp_GetOrder'.")] string name,
         [Description("Optional server alias; defaults to the configured one.")] string? server_alias = null,
         [Description("Optional: table | view | procedure | function | trigger | dependency")] string? type = null,
+        [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(name)) return Required("name");
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var alias = string.IsNullOrWhiteSpace(server_alias) ? entry!.Options.ServerAlias : server_alias.Trim();
         var result = await AiContextRenderer.GetObjectContextAsync(
-            options.ContextDirectory, string.IsNullOrWhiteSpace(server_alias) ? options.ServerAlias : server_alias.Trim(), database.Trim(), name, type, cancellationToken);
+            entry!.Options.ContextDirectory, alias, database.Trim(), name, type, cancellationToken);
         return result.Found ? ToolResults.Text(result.Text) : ToolResults.Error(result.Text);
     }
 
     [McpServerTool(Name = "check_schema_drift", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description("Compare the live databases with the offline snapshot (new EF migrations or DDL changes). Tells you whether search_context / get_object_context can still be trusted.")]
-    public async Task<CallToolResult> CheckSchemaDrift(CancellationToken cancellationToken)
+    public async Task<CallToolResult> CheckSchemaDrift(
+        [Description(EnvDescription)] string? env = null,
+        CancellationToken cancellationToken = default)
     {
-        var cached = await ServerRegistryReader.LoadMigrationsAsync(options.ContextDirectory, options.ServerAlias, cancellationToken);
-        var result = await catalog.CheckSchemaDriftAsync(options, cached, cancellationToken);
+        if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
+        var cached = await ServerRegistryReader.LoadMigrationsAsync(entry!.Options.ContextDirectory, entry.Options.ServerAlias, cancellationToken);
+        var result = await _catalog.CheckSchemaDriftAsync(entry.Options, cached, cancellationToken);
         return ToolResults.From(result, result.Success);
     }
 

@@ -23,13 +23,20 @@ public static class McpHost
     public static async Task RunAsync(CancellationToken cancellationToken)
     {
         // Hub contract: start and list every tool even without credentials; DB tools then answer "not configured".
-        var options = ConnectionOptions.FromConfigOrEnvironment();
-        Logger.SetActivePassword(options.Password);
-
-        var configErrors = options.Validate();
-        if (configErrors.Count > 0)
+        var loaded = Configuration.ConfigLoader.LoadAll();
+        var registry = new MssqlEnvironmentRegistry(loaded);
+        foreach (var opt in loaded.Environments.Values)
         {
-            Logger.Warn($"SQL Server is not configured yet ({string.Join(" ", configErrors)}) - DB tools will report 'not configured'.");
+            if (!string.IsNullOrEmpty(opt.Password))
+            {
+                Logger.SetActivePassword(opt.Password);
+            }
+        }
+
+        if (loaded.Environments.Values.All(o => o.Validate().Count > 0))
+        {
+            var defaultErrors = loaded.Resolve(null, out _, out _)?.Validate() ?? [];
+            Logger.Warn($"SQL Server is not configured yet ({string.Join(" ", defaultErrors)}) - DB tools will report 'not configured'.");
         }
 
         Logger.Info("Starting mcp-sqlserver (read-only) over stdio...");
@@ -38,11 +45,8 @@ public static class McpHost
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 
-        var executor = new ReadOnlyQueryExecutor(options);
         builder.Services
-            .AddSingleton(options)
-            .AddSingleton(executor)
-            .AddSingleton(new InvestigationService(executor))
+            .AddSingleton(registry)
             .AddSingleton(new SqlServerService());
 
         builder.Services

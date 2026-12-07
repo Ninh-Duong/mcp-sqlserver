@@ -61,7 +61,8 @@ public class Program
             }
             else if (mode == "scan" || mode == "--scan")
             {
-                var options = ConnectionOptions.FromConfigOrEnvironment();
+                string? targetEnv = null;
+                string? explicitAlias = null;
                 string outputDir = "./ai-context";
                 bool includeSystem = false;
                 bool resume = false;
@@ -70,9 +71,13 @@ public class Program
                 for (int i = 1; i < args.Length; i++)
                 {
                     var arg = args[i].Trim();
-                    if ((arg == "--server-alias" || arg == "--alias" || arg == "--server-name") && i + 1 < args.Length)
+                    if ((arg == "--env" || arg == "-e") && i + 1 < args.Length)
                     {
-                        options.ServerAlias = args[++i].Trim().ToUpperInvariant();
+                        targetEnv = args[++i].Trim();
+                    }
+                    else if ((arg == "--server-alias" || arg == "--alias" || arg == "--server-name") && i + 1 < args.Length)
+                    {
+                        explicitAlias = args[++i].Trim().ToUpperInvariant();
                     }
                     else if ((arg == "--database" || arg == "-d" || arg == "--db") && i + 1 < args.Length)
                     {
@@ -91,6 +96,15 @@ public class Program
                         resume = true;
                     }
                 }
+
+                var all = Configuration.ConfigLoader.LoadAll();
+                var options = all.Resolve(targetEnv, out _, out var envError);
+                if (options is null)
+                {
+                    Console.Error.WriteLine($"[ERROR] {envError}");
+                    return 1;
+                }
+                if (!string.IsNullOrEmpty(explicitAlias)) options.ServerAlias = explicitAlias;
 
                 var errors = options.Validate();
                 if (errors.Count > 0)

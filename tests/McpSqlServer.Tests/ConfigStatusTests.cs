@@ -115,4 +115,26 @@ public class ConfigStatusTests : IDisposable
 
         Assert.Equal("unset", LoginSource(CallConfigStatus(options)));
     }
+
+    [Fact]
+    public void MultiEnv_Hub_WhenOnlyStgHoldsTheLogin()
+    {
+        var hub = Write("hub.json", """
+        {
+          "mssql": {
+            "dev": { "server": "", "username": "", "password": "" },
+            "stg": { "server": "uat-srv", "username": "uat-user", "password": "uat-secret-pw" },
+            "prod": { "server": "", "username": "", "password": "" }
+          }
+        }
+        """);
+        var all = ConfigLoader.LoadAll(Path.Combine(_dir, "none.json"), Env(new()), hub);
+        var tools = new SqlTools(new MssqlEnvironmentRegistry(all), new SqlServerService());
+        var result = tools.ConfigStatus();
+
+        Assert.False(result.IsError);
+        var text = Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
+        Assert.Equal("hub", LoginSource(text));
+        Assert.DoesNotContain("uat-secret-pw", text);
+    }
 }

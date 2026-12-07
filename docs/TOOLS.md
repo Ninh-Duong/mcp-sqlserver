@@ -4,14 +4,14 @@
 
 This file is checked against the code by `DocsConsistencyTests`: every tool needs a `### <name>` section here, and no section may describe a tool that does not exist.
 
-Common limits: rows 1-1000 (default from `max_rows`, 100), 2,000 characters per cell, 200,000 characters per response; columns matching `masked_column_patterns` return `***`; a database outside `allowed_databases` is refused.
+Common limits: rows 1-1000 (default from `max_rows`, 100), 2,000 characters per cell, 200,000 characters per response; columns matching `masked_column_patterns` return `***`; a database outside `allowed_databases` is refused. Every tool except `config_status` accepts an optional `env` (`dev`, `stg`, `prod`; defaults to `default_env`).
 
 ## Server and catalog
 
 ### check_connection
 Connectivity, server version and whether the login could write. Call it first.
-- Input: none.
-- Output: `{success, connected, elapsed_ms, server_version, write_capable, warnings[], config_source{server, credentials, limits}, error_message?}`. `config_source` values: `env|hub|local|default|unset` (never the values).
+- Input: `env?` (`dev`, `stg`, `prod`).
+- Output: `{success, connected, elapsed_ms, server_version, write_capable, warnings[], config_source{server, credentials, limits}, env?, server_alias?, error_message?}`. `config_source` values: `env|hub|local|default|unset` (never the values).
 - `write_capable: true` means the login is sysadmin/db_owner or has INSERT/UPDATE/DELETE. The MCP still cannot write; see [SECURITY.md](SECURITY.md).
 
 ### config_status

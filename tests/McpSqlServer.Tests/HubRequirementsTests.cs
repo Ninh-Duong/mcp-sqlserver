@@ -35,9 +35,13 @@ public class HubRequirementsTests
         foreach (var key in keys)
         {
             var parts = key.Split('.');
-            Assert.Equal(2, parts.Length);
+            Assert.True(parts.Length is 2 or 3, $"Unexpected key shape: {key}");
             Assert.Contains(parts[0], ConfigLoader.HubSectionNames);
-            Assert.Contains($"\"{parts[1]}\"", loader);
+            if (parts.Length == 3)
+            {
+                Assert.Contains(parts[1], ConfigLoader.KnownEnvironments);
+            }
+            Assert.Contains($"\"{parts[^1]}\"", loader);
         }
     }
 }

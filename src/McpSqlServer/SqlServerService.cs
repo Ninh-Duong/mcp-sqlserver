@@ -34,7 +34,7 @@ FROM sys.tables t
 INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
 ORDER BY s.name, t.name";
 
-    public async Task<ConnectionCheckResult> TestConnectionAsync(ConnectionOptions options, CancellationToken cancellationToken = default)
+    public async Task<ConnectionCheckResult> TestConnectionAsync(ConnectionOptions options, CancellationToken cancellationToken = default, string? env = null)
     {
         var stopwatch = Stopwatch.StartNew();
         var executor = new ReadOnlyQueryExecutor(options);
@@ -47,7 +47,9 @@ ORDER BY s.name, t.name";
                 Success: false,
                 ElapsedMs: stopwatch.ElapsedMilliseconds,
                 ErrorMessage: result.ErrorMessage ?? "No result returned.",
-                ConfigSource: options.ConfigSources);
+                ConfigSource: options.ConfigSources,
+                Env: env,
+                ServerAlias: options.ServerAlias);
         }
 
         var row = result.Rows[0];
@@ -70,7 +72,9 @@ ORDER BY s.name, t.name";
             ServerVersion: version,
             WriteCapable: writeCapable,
             Warnings: warnings,
-            ConfigSource: options.ConfigSources);
+            ConfigSource: options.ConfigSources,
+            Env: env,
+            ServerAlias: options.ServerAlias);
     }
 
     /// <param name="respectAllowList">False only for the offline CLI scanner, which may scan system databases on request.</param>

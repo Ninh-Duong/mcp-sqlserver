@@ -19,7 +19,8 @@ JSON keys are case-insensitive and `_`/`-` are ignored, so `trust_server_certifi
 
 | Key | Env variable | Default | Meaning |
 |---|---|---|---|
-| `server_alias` | `MSSQL_SERVER_ALIAS` | `DEV` | Label of the environment (used by the offline snapshot) |
+| `default_env` | `MSSQL_DEFAULT_ENV` | `dev` | Default environment when `env` is omitted (`dev`, `stg`, `prod`) |
+| `server_alias` | `MSSQL_SERVER_ALIAS` | `DEV` / `STG` / `PROD` | Label of the environment (used by the offline snapshot) |
 | `server` | `MSSQL_SERVER` | - | Host or `host,port` |
 | `port` | `MSSQL_PORT` | `1433` | Ignored when `server` already has a port or instance |
 | `username` | `MSSQL_USERNAME` | - | SQL login |
@@ -45,21 +46,41 @@ Server, username and password are required for database tools. Everything else h
 ```json
 {
   "mssql": {
-    "server": "db.example.internal",
-    "port": 1433,
-    "username": "mcp_readonly",
-    "password": "",
+    "default_env": "dev",
     "trust_server_certificate": true,
-    "allowed_databases": ["Crm", "Billing"],
     "isolation": "read_uncommitted",
-    "max_rows": 100
+    "max_rows": 100,
+    "dev": {
+      "server_alias": "DEV",
+      "server": "dev-db.example.internal",
+      "port": 1433,
+      "username": "mcp_readonly",
+      "password": "",
+      "allowed_databases": ["Crm", "Billing"]
+    },
+    "stg": {
+      "server_alias": "UAT",
+      "server": "uat-db.example.internal",
+      "port": 1433,
+      "username": "mcp_readonly",
+      "password": "",
+      "allowed_databases": ["Crm", "Billing"]
+    },
+    "prod": {
+      "server_alias": "PROD",
+      "server": "prod-db.example.internal",
+      "port": 1433,
+      "username": "mcp_readonly",
+      "password": "",
+      "allowed_databases": ["Crm", "Billing"]
+    }
   }
 }
 ```
 
 **Stand-alone** (`dbconfig.json`, git-ignored; copy `dbconfig.example.json`) uses the same keys at the top level.
 
-**Environment only**: `MSSQL_SERVER`, `MSSQL_USERNAME`, `MSSQL_PASSWORD` (and any other `MSSQL_*`).
+**Environment only**: `MSSQL_DEV_SERVER`, `MSSQL_DEV_USERNAME`, `MSSQL_DEV_PASSWORD` (or `MSSQL_STG_*`, `MSSQL_PROD_*`, or legacy `MSSQL_*`).
 
 ## Notes
 
