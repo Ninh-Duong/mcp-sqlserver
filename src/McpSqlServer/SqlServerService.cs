@@ -150,10 +150,15 @@ ORDER BY s.name, t.name";
         bool resume = false)
         => DatabaseSchemaScanner.ScanServerAsync(this, options, includeSystem, onProgress, targetDatabase, cancellationToken, outputDirectory, resume);
 
+    // Databases inspected at once: a sequential check of a few dozen databases outlasts a client's call timeout.
+    private const int DriftParallelism = 4;
+
+    /// <param name="database">Only this database; null checks every allowed online database.</param>
     public async Task<DriftCheckResult> CheckSchemaDriftAsync(
         ConnectionOptions options,
         IReadOnlyDictionary<string, DatabaseMigrationStatus>? cachedMigrations,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? database = null)
     {
         var alias = string.IsNullOrWhiteSpace(options.ServerAlias) ? "DEV" : options.ServerAlias.Trim();
         var drifted = new List<DatabaseDriftInfo>();
@@ -169,68 +174,25 @@ ORDER BY s.name, t.name";
 
             var candidateDbs = dbListResult.Databases
                 .Where(d => !d.IsSystem && d.State.Equals("ONLINE", StringComparison.OrdinalIgnoreCase) && d.HasAccess != false)
+                .Where(d => database is null || d.Name.Equals(database, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+            if (database is not null && candidateDbs.Count == 0)
+            {
+                return new DriftCheckResult(false, alias, drifted, upToDate, $"Database '{database}' is not an allowed online database (see list_databases).");
+            }
 
             var fastOptions = options.WithDatabase(options.Database);
             fastOptions.QueryTimeout = 5;
             var executor = new ReadOnlyQueryExecutor(fastOptions);
+            var results = new DatabaseDriftInfo?[candidateDbs.Count];
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, candidateDbs.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = DriftParallelism, CancellationToken = cancellationToken },
+                async (i, token) => results[i] = await InspectDriftAsync(executor, candidateDbs[i].Name, cachedMigrations, token));
 
-            foreach (var db in candidateDbs)
+            foreach (var info in results.OfType<DatabaseDriftInfo>())
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                string? currentMigrationId = null;
-                int currentCount = 0;
-                DateTime? currentLastModify = null;
-
-                var state = await executor.RunSelectAsync(
-                    "SELECT CASE WHEN OBJECT_ID('dbo.__EFMigrationsHistory') IS NULL THEN 0 ELSE 1 END AS has_history, " +
-                    "(SELECT MAX(modify_date) FROM sys.objects WHERE is_ms_shipped = 0) AS last_modify",
-                    db.Name, 1, cancellationToken: cancellationToken);
-
-                if (!state.Success || state.Rows.Count == 0)
-                {
-                    Logger.Warning($"Could not inspect migration state for '{db.Name}'.");
-                    continue;
-                }
-
-                var stateRow = state.Rows[0];
-                currentLastModify = TryParseDate(stateRow["last_modify"]);
-
-                if (AsInt(stateRow["has_history"]) == 1)
-                {
-                    var history = await executor.RunSelectAsync(
-                        "SELECT TOP 1 MigrationId AS latest_id, (SELECT COUNT(1) FROM dbo.__EFMigrationsHistory) AS migration_count " +
-                        "FROM dbo.__EFMigrationsHistory ORDER BY MigrationId DESC",
-                        db.Name, 1, cancellationToken: cancellationToken);
-
-                    if (history.Success && history.Rows.Count > 0)
-                    {
-                        currentMigrationId = history.Rows[0]["latest_id"]?.ToString();
-                        currentCount = AsInt(history.Rows[0]["migration_count"]);
-                    }
-                }
-
-                DatabaseMigrationStatus? cached = null;
-                cachedMigrations?.TryGetValue(db.Name, out cached);
-
-                if (cached == null)
-                {
-                    drifted.Add(new DatabaseDriftInfo(db.Name, true, null, currentMigrationId, 0, currentCount, "Not in snapshot"));
-                    continue;
-                }
-
-                var hasDrift = EvaluateDatabaseDrift(
-                    cached.LatestMigrationId, currentMigrationId,
-                    cached.MigrationCount, currentCount,
-                    cached.LastObjectModifyDate, currentLastModify,
-                    out var driftReason);
-
-                var info = new DatabaseDriftInfo(
-                    db.Name, hasDrift, cached.LatestMigrationId, currentMigrationId,
-                    cached.MigrationCount, currentCount, hasDrift ? driftReason : "Up to date");
-
-                (hasDrift ? drifted : upToDate).Add(info);
+                (info.HasDrift ? drifted : upToDate).Add(info);
             }
 
             return new DriftCheckResult(true, alias, drifted, upToDate);
@@ -243,6 +205,61 @@ ORDER BY s.name, t.name";
         {
             return new DriftCheckResult(false, alias, drifted, upToDate, Logger.Sanitize(ex.Message));
         }
+    }
+
+    /// <summary>One database's migration state against the snapshot; null when it could not be inspected.</summary>
+    private static async Task<DatabaseDriftInfo?> InspectDriftAsync(
+        ReadOnlyQueryExecutor executor,
+        string name,
+        IReadOnlyDictionary<string, DatabaseMigrationStatus>? cachedMigrations,
+        CancellationToken cancellationToken)
+    {
+        var state = await executor.RunSelectAsync(
+            "SELECT CASE WHEN OBJECT_ID('dbo.__EFMigrationsHistory') IS NULL THEN 0 ELSE 1 END AS has_history, " +
+            "(SELECT MAX(modify_date) FROM sys.objects WHERE is_ms_shipped = 0) AS last_modify",
+            name, 1, cancellationToken: cancellationToken);
+
+        if (!state.Success || state.Rows.Count == 0)
+        {
+            Logger.Warning($"Could not inspect migration state for '{name}'.");
+            return null;
+        }
+
+        var stateRow = state.Rows[0];
+        var currentLastModify = TryParseDate(stateRow["last_modify"]);
+        string? currentMigrationId = null;
+        var currentCount = 0;
+
+        if (AsInt(stateRow["has_history"]) == 1)
+        {
+            var history = await executor.RunSelectAsync(
+                "SELECT TOP 1 MigrationId AS latest_id, (SELECT COUNT(1) FROM dbo.__EFMigrationsHistory) AS migration_count " +
+                "FROM dbo.__EFMigrationsHistory ORDER BY MigrationId DESC",
+                name, 1, cancellationToken: cancellationToken);
+
+            if (history.Success && history.Rows.Count > 0)
+            {
+                currentMigrationId = history.Rows[0]["latest_id"]?.ToString();
+                currentCount = AsInt(history.Rows[0]["migration_count"]);
+            }
+        }
+
+        DatabaseMigrationStatus? cached = null;
+        cachedMigrations?.TryGetValue(name, out cached);
+        if (cached == null)
+        {
+            return new DatabaseDriftInfo(name, true, null, currentMigrationId, 0, currentCount, "Not in snapshot");
+        }
+
+        var hasDrift = EvaluateDatabaseDrift(
+            cached.LatestMigrationId, currentMigrationId,
+            cached.MigrationCount, currentCount,
+            cached.LastObjectModifyDate, currentLastModify,
+            out var driftReason);
+
+        return new DatabaseDriftInfo(
+            name, hasDrift, cached.LatestMigrationId, currentMigrationId,
+            cached.MigrationCount, currentCount, hasDrift ? driftReason : "Up to date");
     }
 
     public static bool EvaluateDatabaseDrift(

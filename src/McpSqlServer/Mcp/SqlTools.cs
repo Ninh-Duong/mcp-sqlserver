@@ -245,14 +245,15 @@ public sealed class SqlTools
     }
 
     [McpServerTool(Name = "check_schema_drift", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Compare the live databases with the offline snapshot (new EF migrations or DDL changes). Tells you whether search_context / get_object_context can still be trusted.")]
+    [Description("Compare the live databases with the offline snapshot (new EF migrations or DDL changes). Tells you whether search_context / get_object_context can still be trusted. Pass 'database' to check one database quickly.")]
     public async Task<CallToolResult> CheckSchemaDrift(
+        [Description("Optional database (see list_databases); omit to check every allowed online database.")] string? database = null,
         [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
     {
         if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
         var cached = await ServerRegistryReader.LoadMigrationsAsync(entry!.Options.ContextDirectory, entry.Options.ServerAlias, cancellationToken);
-        var result = await _catalog.CheckSchemaDriftAsync(entry.Options, cached, cancellationToken);
+        var result = await _catalog.CheckSchemaDriftAsync(entry.Options, cached, cancellationToken, string.IsNullOrWhiteSpace(database) ? null : database.Trim());
         return ToolResults.From(result, result.Success);
     }
 
