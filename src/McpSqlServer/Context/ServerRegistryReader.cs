@@ -15,8 +15,8 @@ public static class ServerRegistryReader
         {
             var json = await File.ReadAllTextAsync(registryPath, cancellationToken);
             var items = JsonSerializer.Deserialize<List<ServerRegistryItem>>(json);
-            var item = items?.FirstOrDefault(i => i.ServerAlias.Equals(serverAlias, StringComparison.OrdinalIgnoreCase))
-                       ?? items?.FirstOrDefault();
+            // Exact alias only: another server's snapshot would report false drift for this one.
+            var item = items?.FirstOrDefault(i => i.ServerAlias.Equals(serverAlias, StringComparison.OrdinalIgnoreCase));
             return item?.Migrations;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)

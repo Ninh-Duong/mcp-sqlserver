@@ -88,5 +88,5 @@ Compact definition of one object from the snapshot.
 
 ### check_schema_drift
 Compare live databases with the snapshot (new EF migrations, DDL changes).
-- Input: optional `database` (one database; omit to check every allowed online database, four at a time). The snapshot folder comes from `context_directory`.
+- Input: optional `database` (one database; omit to check every allowed online database, four at a time). The snapshot folder comes from `context_directory`; a server alias with no scan in it reports every database as `Not in snapshot`, never another server's snapshot.
 - Output: `{success, server_alias, drifted_databases[{database_name, has_drift, snapshot_migration_id, current_migration_id, snapshot_count, current_count, reason}], up_to_date_databases[]}`.
