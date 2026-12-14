@@ -151,10 +151,6 @@ public class ConnectionOptions
         return (options.HasRequiredCredentials(), options);
     }
 
-    /// <summary>Hub-standard layered load: env > CENTRAL_CONFIG_PATH "mssql" section > local file > defaults.</summary>
-    public static ConnectionOptions FromConfigOrEnvironment(string relativePath = "dbconfig.json")
-        => Configuration.ConfigLoader.Load(relativePath).Options;
-
     public string GetDisplaySummary()
     {
         var alias = string.IsNullOrWhiteSpace(ServerAlias) ? "DEV" : ServerAlias;

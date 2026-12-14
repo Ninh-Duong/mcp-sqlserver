@@ -43,7 +43,7 @@ public sealed class SqlTools
     // ---- server / catalog ----------------------------------------------------------------------
 
     [McpServerTool(Name = "check_connection", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Check connectivity and report the server version, whether the login could write (write_capable), and where each config group came from (config_source: env|hub|local|default|unset). Call this first.")]
+    [Description("Check connectivity and report the server version, whether the login could write (write_capable), and where each config group came from (config_source: env|hub|local|default|unset). Use it to explain a failed call, not as a warm-up.")]
     public async Task<CallToolResult> CheckConnection(
         [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)

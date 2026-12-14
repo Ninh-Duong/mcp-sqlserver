@@ -12,7 +12,7 @@
 | Failures use the MCP error flag, never a message prefix | `ToolResults`; offline tools return `SearchContextResult.Success` / `ObjectContextResult.Found` |
 | stdout only for the protocol, diagnostics on stderr | `Logger`; checked by `ArchitectureRulesTests` |
 | A read-only health tool with a recognisable success shape | `check_connection` -> `{"connected": true, ...}`; unset account -> text containing `not configured` |
-| Contract document and smoke check | `batonworks/contracts/mcp-sqlserver.md`, `CHECKS["mcp-sqlserver"]` in `batonworks/scripts/smoke.py` |
+| Contract document and smoke check | `batonworks/contracts/mcp-sqlserver/skills.md`, `CHECKS["mcp-sqlserver"]` in `batonworks/scripts/smoke.py` |
 
 ## Files in `batonworks`
 
@@ -38,7 +38,7 @@
 
 2. **`config/hub.example.json`** registers the server (disabled) with a `prepare` step (`scripts/prepare.ps1`, needs the .NET 10 SDK; it publishes only when `publish/McpSqlServer.exe` is missing or older than `src/`) and the feature `sql` with an allowlist of the 13 agent tools (not `config_status`, which the Hub calls itself), `exposeAs: sql__<tool>`. Data tools (`lookup_rows`, `get_related_rows`, `run_select`, `explain_select`) have no `cacheSeconds` on purpose.
 
-3. **`contracts/mcp-sqlserver.md`** is the contract the hub serves to AI clients.
+3. **`contracts/mcp-sqlserver/`** is the contract the hub serves to AI clients: `rules.md` and `skills.md` go to agents, `setup.md` to people.
 
 4. **`scripts/setup.ps1`** has the one-line account hint; **`scripts/smoke.py`** has the check.
 
@@ -79,4 +79,4 @@
 
 ## Keeping both repositories in sync
 
-A tool or key change touches: `Mcp/SqlTools.cs`, [TOOLS.md](TOOLS.md) or [CONFIGURATION.md](CONFIGURATION.md), `batonworks/contracts/mcp-sqlserver.md`, `batonworks/config/hub.example.json`, and `batonworks/scripts/smoke.py` when the health tool changes (RULES #8). Run `dotnet test McpSqlServer.slnx` here and `uv run python scripts/package_qc.py` in the hub.
+A tool or key change touches: `Mcp/SqlTools.cs`, [TOOLS.md](TOOLS.md) or [CONFIGURATION.md](CONFIGURATION.md), `batonworks/contracts/mcp-sqlserver/skills.md`, `batonworks/config/hub.example.json`, and `batonworks/scripts/smoke.py` when the health tool changes (RULES #8). Run `dotnet test McpSqlServer.slnx` here and `uv run python scripts/package_qc.py` in the hub.

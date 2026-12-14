@@ -12,7 +12,7 @@ public static class McpHost
     // Kept under 1,500 characters (hub convention). Full playbook: docs/INVESTIGATION_PLAYBOOK.md
     public const string Instructions =
         "Read-only SQL Server investigation. Only validated single SELECT statements ever run; nothing can be changed. " +
-        "Start with check_connection (also shows write_capable and config_source), then list_databases. " +
+        "Start with list_databases; call check_connection (it also shows write_capable and config_source) only to explain a failed call or when the user asks. " +
         "Workflow: search_context / find_columns to locate where an id or value is stored -> describe_table to learn columns and foreign keys -> " +
         "lookup_rows (no SQL needed) or get_related_rows to see a record and everything connected to it -> get_object_definition to read the procedure/trigger/view that produced it -> " +
         "explain_select when the problem is a slow query. Use run_select only for what the other tools cannot express. " +

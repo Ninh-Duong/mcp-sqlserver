@@ -276,15 +276,6 @@ ORDER BY s.name, t.name";
         return false;
     }
 
-    /// <summary>Run one validated SELECT. Kept for the offline CLI menu; MCP tools use <see cref="ReadOnlyQueryExecutor"/> directly.</summary>
-    public Task<QueryExecutionResult> ExecuteQueryAsync(
-        ConnectionOptions options,
-        string sql,
-        string? database = null,
-        int maxRows = 100,
-        CancellationToken cancellationToken = default)
-        => new ReadOnlyQueryExecutor(options).RunSelectAsync(sql, database, maxRows, cancellationToken: cancellationToken);
-
     private static int AsInt(object? value) => value is null ? 0 : Convert.ToInt32(value);
 
     private static DateTime? TryParseDate(object? value) => value switch

@@ -209,7 +209,7 @@ public class DocsConsistencyTests
     [FactIfHubPresent]
     public void Hub_ContractDocumentMentionsEveryExposedTool()
     {
-        var contract = File.ReadAllText(Path.Combine(HubRoot, "contracts", "mcp-sqlserver.md"));
+        var contract = File.ReadAllText(Path.Combine(HubRoot, "contracts", "mcp-sqlserver", "skills.md"));
 
         foreach (var name in HubExposedToolNames())
             Assert.Contains($"sql__{name}", contract);
