@@ -12,4 +12,4 @@ batonworks used to know each child's tool names and output in its own code. Its 
 
 ## Consequences
 
-A new, renamed or re-kinded tool must update `BatonTools.Manifest` in the same change, and batonworks `scripts/check_child.py mcp-sqlserver` checks it. `config_status` stays until batonworks drops it.
+A new, renamed or re-kinded tool must update `BatonTools.Manifest` in the same change, and batonworks `scripts/check_child.py mcp-sqlserver` checks it. batonworks reads the `mssql_login` source from `baton_health` (`check: "config"`).

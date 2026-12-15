@@ -14,7 +14,7 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
     [
         "check_connection", "list_databases", "list_tables", "describe_table", "find_columns",
         "lookup_rows", "get_related_rows", "run_select", "explain_select", "get_object_definition",
-        "search_context", "get_object_context", "check_schema_drift", "config_status",
+        "search_context", "get_object_context", "check_schema_drift",
         "baton_describe", "baton_health", "baton_fetch",
     ];
 
@@ -108,7 +108,7 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
         var manifest = (await CallToolResultAsync("baton_describe", new { })).GetProperty("structuredContent");
         Assert.Equal("batonworks.describe/v1", manifest.GetProperty("schema").GetString());
         var described = manifest.GetProperty("tools").EnumerateObject().Select(t => t.Name).OrderBy(n => n);
-        Assert.Equal(ExpectedTools.Where(n => n != "config_status" && !n.StartsWith("baton_")).OrderBy(n => n), described);
+        Assert.Equal(ExpectedTools.Where(n => !n.StartsWith("baton_")).OrderBy(n => n), described);
 
         var health = (await CallToolResultAsync("baton_health", new { check = "connection" })).GetProperty("structuredContent");
         Assert.Equal(
@@ -117,8 +117,6 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
 
         var failed = await CallToolResultAsync("check_connection", new { });
         Assert.Equal("not_configured", failed.GetProperty("structuredContent").GetProperty("error").GetProperty("kind").GetString());
-        var status = await CallToolResultAsync("config_status", new { });
-        Assert.Equal("""{"schema":"batonworks.result/v1","status":"ok"}""", status.GetProperty("structuredContent").GetRawText());
         var page = await CallToolResultAsync("baton_fetch", new { @ref = "r-1" });
         Assert.True(page.GetProperty("isError").GetBoolean());
         Assert.Equal("not_found", page.GetProperty("structuredContent").GetProperty("error").GetProperty("kind").GetString());
@@ -151,17 +149,6 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
             foreach (var property in tool.GetProperty("inputSchema").GetProperty("properties").EnumerateObject())
                 Assert.Matches("^[a-z][a-z0-9_]*$", property.Name);
         }
-    }
-
-    [Fact]
-    public async Task ConfigStatus_WithoutCredentials_ReportsUnset_WithoutAnError()
-    {
-        await StartAndInitializeAsync();
-
-        var (isError, text) = await CallToolAsync("config_status", new { });
-
-        Assert.False(isError);
-        Assert.Equal("""{"groups":{"mssql_login":"unset"}}""", text);
     }
 
     [Fact]

@@ -1,12 +1,12 @@
 # Tools
 
-14 tools, all **read-only** (`readOnlyHint = true`). Behind `batonworks` they are exposed as `sql__<tool>`, except `config_status`, which only the Hub itself calls. Every result is one text block of compact JSON with `snake_case` keys and no null fields. A failure sets the MCP error flag (`isError`) and carries `error_message`. Without credentials every database tool answers with an error containing `not configured`. Every result also carries the [batonworks result envelope](../../batonworks/docs/child-protocol.md) in `structuredContent`: `{"schema": "batonworks.result/v1", "status": "ok"}`, or `status: "error"` with `error.kind` (`not_configured`, `no_access`, `timeout`, `not_found`, `invalid_input`, else `upstream`; `ToolResults.ErrorKind`). The text is unchanged.
+13 tools, all **read-only** (`readOnlyHint = true`). Behind `batonworks` they are exposed as `sql__<tool>`. Every result is one text block of compact JSON with `snake_case` keys and no null fields. A failure sets the MCP error flag (`isError`) and carries `error_message`. Without credentials every database tool answers with an error containing `not configured`. Every result also carries the [batonworks result envelope](../../batonworks/docs/child-protocol.md) in `structuredContent`: `{"schema": "batonworks.result/v1", "status": "ok"}`, or `status: "error"` with `error.kind` (`not_configured`, `no_access`, `timeout`, `not_found`, `invalid_input`, else `upstream`; `ToolResults.ErrorKind`). The text is unchanged.
 
 Three more tools, in `Mcp/BatonTools.cs`, are for batonworks only and never in its agent allowlist: `baton_describe` (the manifest: what each tool here means), `baton_health` (`check`: `config`, or `connection` for the login test of `check_connection` on `default_env`; group `mssql_login`) and `baton_fetch` (always `not_found`: results are bounded, not paged). A new, renamed or re-kinded tool updates `BatonTools.Manifest` in the same change; batonworks checks it with `scripts/check_child.py mcp-sqlserver`.
 
 This file is checked against the code by `DocsConsistencyTests`: every tool needs a `### <name>` section here, and no section may describe a tool that does not exist.
 
-Common limits: rows 1-1000 (default from `max_rows`, 100), 2,000 characters per cell, 200,000 characters per response; columns matching `masked_column_patterns` return `***`; a database outside `allowed_databases` is refused. Every tool except `config_status` accepts an optional `env` (`dev`, `stg`, `prod`; defaults to `default_env`).
+Common limits: rows 1-1000 (default from `max_rows`, 100), 2,000 characters per cell, 200,000 characters per response; columns matching `masked_column_patterns` return `***`; a database outside `allowed_databases` is refused. Every tool accepts an optional `env` (`dev`, `stg`, `prod`; defaults to `default_env`).
 
 ## Server and catalog
 
@@ -15,11 +15,6 @@ Connectivity, server version and whether the login could write. Call it first.
 - Input: `env?` (`dev`, `stg`, `prod`).
 - Output: `{success, connected, elapsed_ms, server_version, write_capable, warnings[], config_source{server, credentials, limits}, env?, server_alias?, error_message?}`. `config_source` values: `env|hub|local|default|unset` (never the values).
 - `write_capable: true` means the login is sysadmin/db_owner or has INSERT/UPDATE/DELETE. The MCP still cannot write; see [SECURITY.md](SECURITY.md).
-
-### config_status
-Where the SQL login comes from, for the hub's config check. Opens no connection and makes no network call. The Hub calls it after it connects; it is not in the `sql` feature allowlist, so agents do not see it.
-- Input: none.
-- Output: exactly `{"groups": {"mssql_login": "<source>"}}`, source `env|hub|local|default|unset`. `mssql_login` matches the group `id` in `hub-requirements.json` (keys `mssql.server`, `mssql.username`, `mssql.password`). It is `unset` when the `server` or `credentials` group of `check_connection`'s `config_source` is unset, otherwise the `credentials` source. Never values or paths.
 
 ### list_databases
 Databases this MCP may query.
