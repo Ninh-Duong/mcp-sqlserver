@@ -1,6 +1,8 @@
 # Tools
 
-14 tools, all **read-only** (`readOnlyHint = true`). Behind `batonworks` they are exposed as `sql__<tool>`, except `config_status`, which only the Hub itself calls. Every result is one text block of compact JSON with `snake_case` keys and no null fields. A failure sets the MCP error flag (`isError`) and carries `error_message`. Without credentials every database tool answers with an error containing `not configured`.
+14 tools, all **read-only** (`readOnlyHint = true`). Behind `batonworks` they are exposed as `sql__<tool>`, except `config_status`, which only the Hub itself calls. Every result is one text block of compact JSON with `snake_case` keys and no null fields. A failure sets the MCP error flag (`isError`) and carries `error_message`. Without credentials every database tool answers with an error containing `not configured`. Every result also carries the [batonworks result envelope](../../batonworks/docs/child-protocol.md) in `structuredContent`: `{"schema": "batonworks.result/v1", "status": "ok"}`, or `status: "error"` with `error.kind` (`not_configured`, `no_access`, `timeout`, `not_found`, `invalid_input`, else `upstream`; `ToolResults.ErrorKind`). The text is unchanged.
+
+Three more tools, in `Mcp/BatonTools.cs`, are for batonworks only and never in its agent allowlist: `baton_describe` (the manifest: what each tool here means), `baton_health` (`check`: `config`, or `connection` for the login test of `check_connection` on `default_env`; group `mssql_login`) and `baton_fetch` (always `not_found`: results are bounded, not paged). A new, renamed or re-kinded tool updates `BatonTools.Manifest` in the same change; batonworks checks it with `scripts/check_child.py mcp-sqlserver`.
 
 This file is checked against the code by `DocsConsistencyTests`: every tool needs a `### <name>` section here, and no section may describe a tool that does not exist.
 

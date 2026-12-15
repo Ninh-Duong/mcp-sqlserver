@@ -10,3 +10,4 @@ Format: Status, Context, Decision, Consequences.
 | [0002](0002-select-only-defense-in-depth.md) | SELECT-only enforced by layered defence, not by the login | Accepted |
 | [0003](0003-read-uncommitted-default.md) | `READ UNCOMMITTED` is the default isolation | Accepted |
 | [0004](0004-official-mcp-sdk-and-hub-startup.md) | Official MCP SDK, hub start-up contract, scan leaves the MCP | Accepted |
+| [0005](0005-batonworks-child-protocol.md) | Answer the batonworks child protocol (BCP v1) | Accepted |

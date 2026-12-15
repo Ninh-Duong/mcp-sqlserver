@@ -5,7 +5,7 @@
 ```
 batonworks  --stdio-->  McpSqlServer.exe serve
                        |
-   Mcp/            SqlTools (13 tools, ReadOnly = true)  +  McpHost (SDK, stdio)
+   Mcp/            SqlTools (13 tools, ReadOnly = true)  +  BatonTools (batonworks protocol)  +  McpHost (SDK, stdio)
                        | thin adapters: validate arguments, serialise JSON
    Investigation/  InvestigationService     SqlServerService        Context/ (offline snapshot)
                        | fixed catalog SQL + a parameterised lookup builder
@@ -23,7 +23,7 @@ Dependencies point **down only**. `Security/` knows nothing about tools. `Mcp/` 
 
 | Folder / file | Responsibility | May depend on |
 |---|---|---|
-| `Mcp/` | `SqlTools` declares the 13 tools; `McpHost` is the composition root (hosting, SDK, stdio, server instructions); `ToolResults` formats results (compact snake_case JSON, MCP error flag) | `Investigation/`, `Security/` (types), `Context/`, `SqlServerService` |
+| `Mcp/` | `SqlTools` declares the 13 tools; `McpHost` is the composition root (hosting, SDK, stdio, server instructions); `BatonTools` answers the batonworks child protocol (`baton_describe`, `baton_health`, `baton_fetch`); `ToolResults` formats results (compact snake_case JSON, MCP error flag, the batonworks envelope) | `Investigation/`, `Security/` (types), `Context/`, `SqlServerService` |
 | `Investigation/` | Tool logic: list/describe/find/lookup/related/explain/definition. Fixed catalog SQL and the `lookup_rows` SQL builder. `SqlIdentifier` quoting | `Security/` (executor, parameter type) |
 | `Security/` | `SelectOnlyValidator` (AST allowlist) and `ReadOnlyQueryExecutor` (validation, rollback, guards, limits, masking, allow-list) | `ConnectionOptions`, `Logger` |
 | `SqlServerService.cs` | Connection check (with `write_capable`), database list, table list, schema-drift check; wrappers used by the CLI menu | `Security/`, `Scanning/` (static formatting helpers) |

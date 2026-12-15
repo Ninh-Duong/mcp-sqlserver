@@ -15,6 +15,7 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
         "check_connection", "list_databases", "list_tables", "describe_table", "find_columns",
         "lookup_rows", "get_related_rows", "run_select", "explain_select", "get_object_definition",
         "search_context", "get_object_context", "check_schema_drift", "config_status",
+        "baton_describe", "baton_health", "baton_fetch",
     ];
 
     private Process? _process;
@@ -94,6 +95,33 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
         var result = response.GetProperty("result");
         var isError = result.TryGetProperty("isError", out var flag) && flag.GetBoolean();
         return (isError, result.GetProperty("content")[0].GetProperty("text").GetString()!);
+    }
+
+    private async Task<JsonElement> CallToolResultAsync(string name, object arguments) =>
+        (await RequestAsync("tools/call", new { name, arguments })).GetProperty("result");
+
+    [Fact]
+    public async Task Batonworks_ManifestDescribesEveryDomainTool_AndEveryResultCarriesTheEnvelope()
+    {
+        await StartAndInitializeAsync();
+
+        var manifest = (await CallToolResultAsync("baton_describe", new { })).GetProperty("structuredContent");
+        Assert.Equal("batonworks.describe/v1", manifest.GetProperty("schema").GetString());
+        var described = manifest.GetProperty("tools").EnumerateObject().Select(t => t.Name).OrderBy(n => n);
+        Assert.Equal(ExpectedTools.Where(n => n != "config_status" && !n.StartsWith("baton_")).OrderBy(n => n), described);
+
+        var health = (await CallToolResultAsync("baton_health", new { check = "connection" })).GetProperty("structuredContent");
+        Assert.Equal(
+            """{"schema":"batonworks.health/v1","status":"not_configured","groups":{"mssql_login":"unset"},"upstream":"skipped"}""",
+            health.GetRawText());
+
+        var failed = await CallToolResultAsync("check_connection", new { });
+        Assert.Equal("not_configured", failed.GetProperty("structuredContent").GetProperty("error").GetProperty("kind").GetString());
+        var status = await CallToolResultAsync("config_status", new { });
+        Assert.Equal("""{"schema":"batonworks.result/v1","status":"ok"}""", status.GetProperty("structuredContent").GetRawText());
+        var page = await CallToolResultAsync("baton_fetch", new { @ref = "r-1" });
+        Assert.True(page.GetProperty("isError").GetBoolean());
+        Assert.Equal("not_found", page.GetProperty("structuredContent").GetProperty("error").GetProperty("kind").GetString());
     }
 
     [Fact]
@@ -272,7 +300,7 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
     [Fact]
     public void EveryToolMethod_IsDeclaredReadOnly()
     {
-        var methods = typeof(Mcp.SqlTools).GetMethods()
+        var methods = typeof(Mcp.SqlTools).GetMethods().Concat(typeof(Mcp.BatonTools).GetMethods())
             .Select(m => (Method: m, Attribute: (McpServerToolAttribute?)Attribute.GetCustomAttribute(m, typeof(McpServerToolAttribute))))
             .Where(x => x.Attribute is not null)
             .ToList();

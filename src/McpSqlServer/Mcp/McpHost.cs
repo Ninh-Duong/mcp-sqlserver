@@ -56,7 +56,8 @@ public static class McpHost
                 server.ServerInstructions = Instructions;
             })
             .WithStdioServerTransport()
-            .WithTools<SqlTools>();
+            .WithTools<SqlTools>()
+            .WithTools<BatonTools>();
 
         using var host = builder.Build();
         await host.RunAsync(cancellationToken);

@@ -7,7 +7,7 @@
 | Hub requirement | Where it is satisfied |
 |---|---|
 | Starts over stdio, lists tools **without credentials** | `McpSqlServer.exe serve`; missing config only produces `not configured` errors from DB tools (RULES #7) |
-| Reads its section from `CENTRAL_CONFIG_PATH`, falls back to local files, reports the source | `Configuration/ConfigLoader.cs`, section `mssql`; `check_connection` returns `config_source`; `config_status` returns `{"groups": {"mssql_login": "<source>"}}` without connecting, for the Hub's config check (group `id` in `hub-requirements.json`) |
+| Reads its section from `CENTRAL_CONFIG_PATH`, falls back to local files, reports the source | `Configuration/ConfigLoader.cs`, section `mssql`; `check_connection` returns `config_source`; `config_status` returns `{"groups": {"mssql_login": "<source>"}}` without connecting, for the Hub's config check (group `id` in `hub-requirements.json`); `baton_health` returns the same group in the [batonworks child protocol](../../batonworks/docs/child-protocol.md), whose `baton_describe` manifest tells the Hub what each tool means (`Mcp/BatonTools.cs`) |
 | Read-only tools carry `readOnlyHint = true` | every tool in `Mcp/SqlTools.cs`; enforced by `ArchitectureRulesTests` |
 | Failures use the MCP error flag, never a message prefix | `ToolResults`; offline tools return `SearchContextResult.Success` / `ObjectContextResult.Found` |
 | stdout only for the protocol, diagnostics on stderr | `Logger`; checked by `ArchitectureRulesTests` |
