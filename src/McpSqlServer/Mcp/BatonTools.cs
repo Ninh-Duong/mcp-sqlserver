@@ -139,7 +139,7 @@ public sealed class BatonTools
             },
             "search_context": {
               "kind": "read",
-              "access": "schema",
+              "access": "data",
               "capability": "data.search_context",
               "evidence": [
                 "row"
@@ -151,7 +151,7 @@ public sealed class BatonTools
             },
             "get_object_context": {
               "kind": "read",
-              "access": "schema",
+              "access": "data",
               "capability": "data.get_object_context",
               "evidence": [
                 "row"

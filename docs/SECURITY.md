@@ -25,6 +25,7 @@ The previous implementation used a regular-expression blocklist and could be byp
 - Pass-through: `OPENQUERY(linked, '...')`, `OPENROWSET(BULK ...)`, `OPENDATASOURCE`, linked-server names.
 - `NEXT VALUE FOR` (advances a sequence), `SELECT @a = ...`, lock hints, `QUERYTRACEON`.
 - Path traversal in the offline snapshot tools (`..`, rooted paths, wildcards) and `output_directory` / `base_directory` arguments (removed: the snapshot folder is configuration, not an argument).
+- A `server_alias` that differs from the one configured for the given `env`: it would read another environment's snapshot past the per-environment switch in batonworks (tested in `SnapshotEnvironmentTests`).
 
 ## Residual risk (be honest about it)
 

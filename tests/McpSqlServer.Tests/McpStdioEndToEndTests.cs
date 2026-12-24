@@ -131,7 +131,7 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
         Assert.Equal("1.1", manifest.GetProperty("protocol").GetString());
         Assert.Equal(["execute"], manifest.GetProperty("unsupported").EnumerateArray().Select(g => g.GetString()));
 
-        string[] dataTools = ["lookup_rows", "get_related_rows", "run_select", "explain_select"];
+        string[] dataTools = ["lookup_rows", "get_related_rows", "run_select", "explain_select", "search_context", "get_object_context"];
         var described = manifest.GetProperty("tools");
         foreach (var tool in described.EnumerateObject())
             Assert.Equal((tool.Name, dataTools.Contains(tool.Name) ? "data" : "schema"), (tool.Name, tool.Value.GetProperty("access").GetString()));
