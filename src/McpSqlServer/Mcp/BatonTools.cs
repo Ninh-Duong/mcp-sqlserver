@@ -7,31 +7,43 @@ using ModelContextProtocol.Server;
 namespace McpSqlServer.Mcp;
 
 /// <summary>
-/// The Batonworks Child Protocol v1 (batonworks docs/child-protocol.md): the three tools only the Hub calls. They return
+/// The Batonworks Child Protocol 1.1 (batonworks docs/child-protocol.md): the three tools only the Hub calls. They return
 /// no database data and never run SQL; <c>baton_health</c> with check=connection runs the same login test as check_connection.
-/// When a tool of <see cref="SqlTools"/> is added, renamed or changes kind, update <see cref="Manifest"/> in the same change
-/// (batonworks checks it with scripts/check_child.py).
+/// When a tool of <see cref="SqlTools"/> is added, renamed or changes kind, access group or environment argument, update
+/// <see cref="Manifest"/> in the same change (batonworks checks it with scripts/check_child.py).
 /// </summary>
 [McpServerToolType]
 public sealed class BatonTools
 {
-    /// <summary>What each tool of <see cref="SqlTools"/> means to the Hub: kind, capability, entities, scope, evidence.</summary>
+    /// <summary>What each tool of <see cref="SqlTools"/> means to the Hub: kind, access group, capability, entities, scope, evidence.</summary>
     public const string Manifest = """
         {
           "schema": "batonworks.describe/v1",
-          "protocol": "1.0",
+          "protocol": "1.1",
           "domain": "data",
+          "unsupported": [
+            "execute"
+          ],
           "tools": {
             "check_connection": {
               "kind": "check",
-              "capability": "data.check_connection"
+              "access": "schema",
+              "capability": "data.check_connection",
+              "entities": {
+                "env": "env"
+              }
             },
             "list_databases": {
               "kind": "list",
-              "capability": "data.list_databases"
+              "access": "schema",
+              "capability": "data.list_databases",
+              "entities": {
+                "env": "env"
+              }
             },
             "list_tables": {
               "kind": "list",
+              "access": "schema",
               "capability": "data.list_tables",
               "evidence": [
                 "row"
@@ -43,6 +55,7 @@ public sealed class BatonTools
             },
             "describe_table": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.describe_table",
               "evidence": [
                 "row"
@@ -54,6 +67,7 @@ public sealed class BatonTools
             },
             "find_columns": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.find_columns",
               "evidence": [
                 "row"
@@ -65,6 +79,7 @@ public sealed class BatonTools
             },
             "lookup_rows": {
               "kind": "read",
+              "access": "data",
               "capability": "data.lookup_rows",
               "evidence": [
                 "row"
@@ -76,6 +91,7 @@ public sealed class BatonTools
             },
             "get_related_rows": {
               "kind": "read",
+              "access": "data",
               "capability": "data.get_related_rows",
               "evidence": [
                 "row"
@@ -87,6 +103,7 @@ public sealed class BatonTools
             },
             "run_select": {
               "kind": "read",
+              "access": "data",
               "capability": "data.run_select",
               "evidence": [
                 "row"
@@ -98,6 +115,7 @@ public sealed class BatonTools
             },
             "explain_select": {
               "kind": "read",
+              "access": "data",
               "capability": "data.explain_select",
               "evidence": [
                 "row"
@@ -109,6 +127,7 @@ public sealed class BatonTools
             },
             "get_object_definition": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.get_object_definition",
               "evidence": [
                 "row"
@@ -120,6 +139,7 @@ public sealed class BatonTools
             },
             "search_context": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.search_context",
               "evidence": [
                 "row"
@@ -131,6 +151,7 @@ public sealed class BatonTools
             },
             "get_object_context": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.get_object_context",
               "evidence": [
                 "row"
@@ -142,6 +163,7 @@ public sealed class BatonTools
             },
             "check_schema_drift": {
               "kind": "read",
+              "access": "schema",
               "capability": "data.check_schema_drift",
               "evidence": [
                 "row"
