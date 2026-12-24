@@ -123,6 +123,25 @@ public sealed class McpStdioEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Batonworks_ManifestGroupsEveryToolByAccess_AndDeclaresEveryEnvArgument()
+    {
+        await StartAndInitializeAsync();
+
+        var manifest = (await CallToolResultAsync("baton_describe", new { })).GetProperty("structuredContent");
+        Assert.Equal("1.1", manifest.GetProperty("protocol").GetString());
+        Assert.Equal(["execute"], manifest.GetProperty("unsupported").EnumerateArray().Select(g => g.GetString()));
+
+        string[] dataTools = ["lookup_rows", "get_related_rows", "run_select", "explain_select", "search_context", "get_object_context"];
+        var described = manifest.GetProperty("tools");
+        foreach (var tool in described.EnumerateObject())
+            Assert.Equal((tool.Name, dataTools.Contains(tool.Name) ? "data" : "schema"), (tool.Name, tool.Value.GetProperty("access").GetString()));
+
+        var listed = (await RequestAsync("tools/list")).GetProperty("result").GetProperty("tools").EnumerateArray();
+        foreach (var tool in listed.Where(t => t.GetProperty("inputSchema").GetProperty("properties").TryGetProperty("env", out _)))
+            Assert.Equal("env", described.GetProperty(tool.GetProperty("name").GetString()!).GetProperty("entities").GetProperty("env").GetString());
+    }
+
+    [Fact]
     public async Task Initialize_StartsWithoutCredentials_AndAdvertisesReadOnlyInstructions()
     {
         var init = await StartAndInitializeAsync();

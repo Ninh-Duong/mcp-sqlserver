@@ -202,7 +202,7 @@ public sealed class SqlTools
     [Description("Instant search of the OFFLINE schema snapshot (tables, columns, procedures, views, functions, triggers, cross-database dependencies) across all scanned databases. Cheap: try it before querying the live server.")]
     public async Task<CallToolResult> SearchContext(
         [Description("Name or keyword to locate.")] string query,
-        [Description("Optional server alias, e.g. DEV.")] string? server_alias = null,
+        [Description("Optional server alias, e.g. DEV. With env, it must be the alias configured for that env.")] string? server_alias = null,
         [Description("Optional database filter.")] string? database = null,
         [Description("all (default) | table | column | routine | procedure | view | function | trigger | dependency")] string target = "all",
         [Description("Max matches (1-50, default 10).")] int limit = 10,
@@ -212,9 +212,7 @@ public sealed class SqlTools
     {
         if (string.IsNullOrWhiteSpace(query)) return Required("query");
         if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
-        var alias = !string.IsNullOrWhiteSpace(server_alias)
-            ? server_alias
-            : (!string.IsNullOrWhiteSpace(env) ? entry!.Options.ServerAlias : null);
+        if (!TrySnapshotAlias(env, server_alias, entry!, out var alias, out error)) return ToolResults.Error(error!);
         var result = await AiContextRenderer.SearchContextAsync(
             entry!.Options.ContextDirectory, query, database, target, Math.Clamp(limit, 1, 50), alias, include_details, cancellationToken);
         return ToolResults.From(result, result.Success);
@@ -225,7 +223,7 @@ public sealed class SqlTools
     public async Task<CallToolResult> GetObjectContext(
         [Description("Database name.")] string database,
         [Description("Object name, e.g. 'Orders' or 'dbo.sp_GetOrder'.")] string name,
-        [Description("Optional server alias; defaults to the configured one.")] string? server_alias = null,
+        [Description("Optional server alias; defaults to the configured one. With env, it must be the alias configured for that env.")] string? server_alias = null,
         [Description("Optional: table | view | procedure | function | trigger | dependency")] string? type = null,
         [Description(EnvDescription)] string? env = null,
         CancellationToken cancellationToken = default)
@@ -233,9 +231,9 @@ public sealed class SqlTools
         if (string.IsNullOrWhiteSpace(database)) return Required("database");
         if (string.IsNullOrWhiteSpace(name)) return Required("name");
         if (!_registry.TryResolve(env, out var entry, out var error)) return ToolResults.Error(error!);
-        var alias = string.IsNullOrWhiteSpace(server_alias) ? entry!.Options.ServerAlias : server_alias.Trim();
+        if (!TrySnapshotAlias(env, server_alias, entry!, out var alias, out error)) return ToolResults.Error(error!);
         var result = await AiContextRenderer.GetObjectContextAsync(
-            entry!.Options.ContextDirectory, alias, database.Trim(), name, type, cancellationToken);
+            entry!.Options.ContextDirectory, alias ?? entry.Options.ServerAlias, database.Trim(), name, type, cancellationToken);
         return result.Found ? ToolResults.Text(result.Text) : ToolResults.Error(result.Text);
     }
 
@@ -250,6 +248,25 @@ public sealed class SqlTools
         var cached = await ServerRegistryReader.LoadMigrationsAsync(entry!.Options.ContextDirectory, entry.Options.ServerAlias, cancellationToken);
         var result = await _catalog.CheckSchemaDriftAsync(entry.Options, cached, cancellationToken, string.IsNullOrWhiteSpace(database) ? null : database.Trim());
         return ToolResults.From(result, result.Success);
+    }
+
+    /// <summary>
+    /// The server whose snapshot may be read. A named env reads only its own server: batonworks turns access on or off per env,
+    /// so server_alias must not select another one. Without env, server_alias as given, or null when it is empty.
+    /// </summary>
+    private static bool TrySnapshotAlias(string? env, string? server_alias, MssqlEnvironmentRegistry.Entry entry, out string? alias, out string? error)
+    {
+        var requested = string.IsNullOrWhiteSpace(server_alias) ? null : server_alias.Trim();
+        var configured = entry.Options.ServerAlias;
+        error = null;
+        alias = string.IsNullOrWhiteSpace(env) ? requested : configured;
+        if (string.IsNullOrWhiteSpace(env)) return true;
+
+        if (string.IsNullOrWhiteSpace(configured))
+            error = "The server alias of the given 'env' is not configured, so its snapshot cannot be selected.";
+        else if (requested is not null && !requested.Equals(configured, StringComparison.OrdinalIgnoreCase))
+            error = "Parameters 'env' and 'server_alias' must select the same server. Omit 'server_alias' to read the snapshot of 'env'.";
+        return error is null;
     }
 
     private static CallToolResult Required(string parameter) => ToolResults.Error($"Parameter '{parameter}' is required.");
